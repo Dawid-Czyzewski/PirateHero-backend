@@ -41,6 +41,7 @@ services:
     App\Character\Application\Player\PlayerNicks: '@App\Character\Infrastructure\Identity\IdentityPlayerNicks'
     App\Shared\Application\Security\CurrentUser: '@App\Identity\Infrastructure\Security\SymfonyCurrentUser'
     App\Combat\Domain\Random\RandomIntProvider: '@App\Combat\Infrastructure\Random\PhpRandomIntProvider'
+    App\Combat\Domain\Repository\DuelRepository: '@App\Combat\Infrastructure\Persistence\Doctrine\DoctrineDuelRepository'
 
     # add more service definitions when explicit configuration is needed
     # please note that last definitions always *replace* previous ones

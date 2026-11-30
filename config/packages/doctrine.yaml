@@ -4,6 +4,8 @@ doctrine:
         types:
             user_id: App\Shared\Infrastructure\Persistence\Doctrine\Type\UserIdType
             character_id: App\Character\Infrastructure\Persistence\Doctrine\Type\CharacterIdType
+            duel_id: App\Combat\Infrastructure\Persistence\Doctrine\Type\DuelIdType
+            combatant_id: App\Combat\Infrastructure\Persistence\Doctrine\Type\CombatantIdType
             email: App\Identity\Infrastructure\Persistence\Doctrine\Type\EmailType
             nick: App\Identity\Infrastructure\Persistence\Doctrine\Type\NickType
             hashed_password: App\Identity\Infrastructure\Persistence\Doctrine\Type\HashedPasswordType
@@ -41,6 +43,12 @@ doctrine:
                 dir: '%kernel.project_dir%/src/Character/Infrastructure/Persistence/Doctrine/Mapping'
                 prefix: 'App\Character\Domain\Model'
                 alias: Character
+            Combat:
+                type: xml
+                is_bundle: false
+                dir: '%kernel.project_dir%/src/Combat/Infrastructure/Persistence/Doctrine/Mapping'
+                prefix: 'App\Combat\Domain\Model'
+                alias: Combat
         controller_resolver:
             auto_mapping: false
 

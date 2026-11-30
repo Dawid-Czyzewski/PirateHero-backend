@@ -6,11 +6,11 @@ namespace App\Combat\Domain\Model;
 
 enum FighterSide: string
 {
-    case Player = 'player';
-    case Npc = 'npc';
+    case Attacker = 'attacker';
+    case Defender = 'defender';
 
     public function opponent(): self
     {
-        return self::Player === $this ? self::Npc : self::Player;
+        return self::Attacker === $this ? self::Defender : self::Attacker;
     }
 }

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<doctrine-mapping xmlns="http://doctrine-project.org/schemas/orm/doctrine-mapping"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  xsi:schemaLocation="http://doctrine-project.org/schemas/orm/doctrine-mapping
+                    https://www.doctrine-project.org/schemas/orm/doctrine-mapping.xsd">
+
+    <entity name="App\Combat\Domain\Model\Duel" table="duels">
+        <indexes>
+            <index name="idx_duels_attacker_defender_fought_at" columns="attacker_id,defender_id,fought_at"/>
+        </indexes>
+
+        <id name="id" type="duel_id" column="id"/>
+
+        <field name="attackerId" type="combatant_id" column="attacker_id"/>
+        <field name="defenderId" type="combatant_id" column="defender_id"/>
+        <field name="foughtAt" type="datetime_immutable" column="fought_at"/>
+        <field name="attackerWon" type="boolean" column="attacker_won"/>
+        <field name="attackerMedalsChange" type="integer" column="attacker_medals_change"/>
+    </entity>
+</doctrine-mapping>

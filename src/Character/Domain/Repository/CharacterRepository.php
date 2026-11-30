@@ -21,4 +21,9 @@ interface CharacterRepository
     public function ofId(CharacterId $id): ?Character;
 
     public function ofUserId(UserId $userId): ?Character;
+
+    /**
+     * @return list<Character>
+     */
+    public function rivalsOf(UserId $excluded, int $level, int $medals, int $limit): array;
 }

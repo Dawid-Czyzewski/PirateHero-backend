@@ -44,19 +44,19 @@ final class FightEngineTest extends TestCase
 
     public function testHigherTechniqueStrikesFirst(): void
     {
-        $npc = new Fighter('Cichy', 1, 1, 1, 2, 1);
+        $defender = new Fighter('Cichy', 1, 1, 1, 2, 1);
 
-        $rounds = self::engine(0)->fight(self::fresh('Gracz'), $npc)->log->rounds();
+        $rounds = self::engine(0)->fight(self::fresh('Gracz'), $defender)->log->rounds();
 
-        self::assertSame(FighterSide::Npc, $rounds[0]->attacker);
-        self::assertSame(FighterSide::Player, $rounds[1]->attacker);
+        self::assertSame(FighterSide::Defender, $rounds[0]->striker);
+        self::assertSame(FighterSide::Attacker, $rounds[1]->striker);
     }
 
-    public function testPlayerStrikesFirstOnEqualTechnique(): void
+    public function testAttackerStrikesFirstOnEqualTechnique(): void
     {
         $rounds = self::engine(0)->fight(self::fresh('Gracz'), self::fresh('Kosa'))->log->rounds();
 
-        self::assertSame(FighterSide::Player, $rounds[0]->attacker);
+        self::assertSame(FighterSide::Attacker, $rounds[0]->striker);
     }
 
     public function testKnocksOutAndLogsEveryBlow(): void
@@ -64,27 +64,27 @@ final class FightEngineTest extends TestCase
         $result = self::engine(0)->fight(self::fresh('Gracz'), self::fresh('Kosa'));
         $last = $result->log->rounds()[$result->log->count() - 1];
 
-        self::assertSame(FighterSide::Player, $result->winner);
+        self::assertSame(FighterSide::Attacker, $result->winner);
         self::assertTrue($result->knockout);
         self::assertSame(9, $result->log->count());
-        self::assertSame(0, $last->npcHp);
-        self::assertSame(3, $last->playerHp);
+        self::assertSame(0, $last->defenderHp);
+        self::assertSame(3, $last->attackerHp);
         self::assertSame(
-            [[1, 'player', 3, 15, 12], [2, 'npc', 3, 12, 12]],
+            [[1, 'attacker', 3, 15, 12], [2, 'defender', 3, 12, 12]],
             array_map(
-                static fn (Round $round): array => [$round->number, $round->attacker->value, $round->damage, $round->playerHp, $round->npcHp],
+                static fn (Round $round): array => [$round->number, $round->striker->value, $round->damage, $round->attackerHp, $round->defenderHp],
                 \array_slice($result->log->rounds(), 0, 2),
             ),
         );
     }
 
-    public function testNpcCanKnockOutThePlayer(): void
+    public function testDefenderCanKnockOutTheAttacker(): void
     {
         $result = self::engine(0)->fight(self::fresh('Gracz'), new Fighter('Pała', 1, 5, 1, 1, 1));
 
-        self::assertSame(FighterSide::Npc, $result->winner);
+        self::assertSame(FighterSide::Defender, $result->winner);
         self::assertTrue($result->knockout);
-        self::assertSame(0, $result->log->rounds()[$result->log->count() - 1]->playerHp);
+        self::assertSame(0, $result->log->rounds()[$result->log->count() - 1]->attackerHp);
     }
 
     public function testStopsAfterTwentyRounds(): void
@@ -99,31 +99,31 @@ final class FightEngineTest extends TestCase
 
     public function testDecidesOnRemainingHpPercentageNotAbsoluteHp(): void
     {
-        $player = new Fighter('Gracz', 1, 3, 5, 1, 1);
-        $npc = new Fighter('Kloc', 1, 1, 10, 1, 1);
+        $attacker = new Fighter('Gracz', 1, 3, 5, 1, 1);
+        $defender = new Fighter('Kloc', 1, 1, 10, 1, 1);
 
-        $result = self::engine(0)->fight($player, $npc);
+        $result = self::engine(0)->fight($attacker, $defender);
         $last = $result->log->rounds()[$result->log->count() - 1];
 
         self::assertFalse($result->knockout);
-        self::assertSame([25, 35], [$last->playerHp, $last->npcHp]);
-        self::assertSame(FighterSide::Player, $result->winner);
+        self::assertSame([25, 35], [$last->attackerHp, $last->defenderHp]);
+        self::assertSame(FighterSide::Attacker, $result->winner);
     }
 
-    public function testPlayerWinsAnEvenDecision(): void
+    public function testAttackerWinsAnEvenDecision(): void
     {
         $tank = new Fighter('Ściana', 1, 1, 50, 1, 1);
 
-        self::assertSame(FighterSide::Player, self::engine(0)->fight($tank, $tank)->winner);
+        self::assertSame(FighterSide::Attacker, self::engine(0)->fight($tank, $tank)->winner);
     }
 
     public function testResultIsReadyForTheFrontend(): void
     {
         $data = self::engine(0)->fight(self::fresh('Gracz'), self::fresh('Kosa'))->toArray();
 
-        self::assertSame('player', $data['winner']);
+        self::assertSame('attacker', $data['winner']);
         self::assertTrue($data['knockout']);
-        self::assertSame(['number' => 1, 'attacker' => 'player', 'damage' => 3, 'playerHp' => 15, 'npcHp' => 12], $data['rounds'][0]);
+        self::assertSame(['number' => 1, 'striker' => 'attacker', 'damage' => 3, 'attackerHp' => 15, 'defenderHp' => 12], $data['rounds'][0]);
     }
 
     private static function engine(int $roll): FightEngine

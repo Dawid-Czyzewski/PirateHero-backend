@@ -13,13 +13,13 @@ final readonly class FightResult
     ) {
     }
 
-    public function playerWon(): bool
+    public function attackerWon(): bool
     {
-        return FighterSide::Player === $this->winner;
+        return FighterSide::Attacker === $this->winner;
     }
 
     /**
-     * @return array{winner: string, knockout: bool, rounds: list<array{number: int, attacker: string, damage: int, playerHp: int, npcHp: int}>}
+     * @return array{winner: string, knockout: bool, rounds: list<array{number: int, striker: string, damage: int, attackerHp: int, defenderHp: int}>}
      */
     public function toArray(): array
     {

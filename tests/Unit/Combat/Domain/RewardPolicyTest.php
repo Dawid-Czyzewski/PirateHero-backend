@@ -16,47 +16,32 @@ use PHPUnit\Framework\TestCase;
 final class RewardPolicyTest extends TestCase
 {
     /**
-     * @return iterable<string, array{int, int, int}>
+     * @return iterable<string, array{int, int, Reward}>
      */
     public static function victories(): iterable
     {
-        yield 'level 1' => [1, 25, 15];
-        yield 'level 3' => [3, 35, 25];
-        yield 'level 8' => [8, 60, 50];
+        yield 'same level' => [3, 3, new Reward(35, 25, 10, -5)];
+        yield 'weaker opponent gives no bonus' => [5, 2, new Reward(30, 20, 10, -5)];
+        yield 'stronger opponent adds medals' => [1, 4, new Reward(40, 30, 16, -5)];
     }
 
     #[DataProvider('victories')]
-    public function testVictoryPaysByNpcLevel(int $level, int $experience, int $onions): void
+    public function testVictoryPaysByOpponentLevelAndTakesMedalsFromTheDefender(int $attackerLevel, int $defenderLevel, Reward $expected): void
     {
-        self::assertEquals(new Reward($experience, $onions), self::reward(FighterSide::Player, $level));
+        self::assertEquals($expected, self::reward(FighterSide::Attacker, $attackerLevel, $defenderLevel));
     }
 
-    /**
-     * @return iterable<string, array{int, int}>
-     */
-    public static function defeats(): iterable
+    public function testDefeatPaysAQuarterOfTheExperienceAndCostsMedals(): void
     {
-        yield 'level 1' => [1, 6];
-        yield 'level 3' => [3, 8];
-        yield 'level 8' => [8, 15];
+        self::assertEquals(new Reward(8, 0, -5, 0), self::reward(FighterSide::Defender, 3, 3));
     }
 
-    #[DataProvider('defeats')]
-    public function testDefeatPaysAQuarterOfTheExperienceAndNoOnions(int $level, int $experience): void
+    private static function reward(FighterSide $winner, int $attackerLevel, int $defenderLevel): Reward
     {
-        self::assertEquals(new Reward($experience, 0), self::reward(FighterSide::Npc, $level));
-    }
-
-    public function testRewardIsReadyForTheFrontend(): void
-    {
-        self::assertSame(['experience' => 25, 'onions' => 15], self::reward(FighterSide::Player, 1)->toArray());
-    }
-
-    private static function reward(FighterSide $winner, int $npcLevel): Reward
-    {
-        return new RewardPolicy()->for(
+        return new RewardPolicy()->forDuel(
             new FightResult($winner, true, new FightLog([])),
-            new Fighter('NPC', $npcLevel, 1, 1, 1, 1),
+            new Fighter('Atakujący', $attackerLevel, 1, 1, 1, 1),
+            new Fighter('Obrońca', $defenderLevel, 1, 1, 1, 1),
         );
     }
 }

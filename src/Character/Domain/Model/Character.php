@@ -102,6 +102,11 @@ class Character
         $this->wallet = $this->wallet->earnOnions($amount);
     }
 
+    public function changeMedals(int $amount): void
+    {
+        $this->wallet = $this->wallet->changeMedals($amount);
+    }
+
     public function train(Stat $stat, \DateTimeImmutable $now): void
     {
         $this->stamina = $this->stamina->spend(self::TRAINING_COST, $now);

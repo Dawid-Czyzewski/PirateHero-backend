@@ -8,24 +8,24 @@ final readonly class Round
 {
     public function __construct(
         public int $number,
-        public FighterSide $attacker,
+        public FighterSide $striker,
         public int $damage,
-        public int $playerHp,
-        public int $npcHp,
+        public int $attackerHp,
+        public int $defenderHp,
     ) {
     }
 
     /**
-     * @return array{number: int, attacker: string, damage: int, playerHp: int, npcHp: int}
+     * @return array{number: int, striker: string, damage: int, attackerHp: int, defenderHp: int}
      */
     public function toArray(): array
     {
         return [
             'number' => $this->number,
-            'attacker' => $this->attacker->value,
+            'striker' => $this->striker->value,
             'damage' => $this->damage,
-            'playerHp' => $this->playerHp,
-            'npcHp' => $this->npcHp,
+            'attackerHp' => $this->attackerHp,
+            'defenderHp' => $this->defenderHp,
         ];
     }
 }

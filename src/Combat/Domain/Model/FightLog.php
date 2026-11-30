@@ -27,7 +27,7 @@ final readonly class FightLog
     }
 
     /**
-     * @return list<array{number: int, attacker: string, damage: int, playerHp: int, npcHp: int}>
+     * @return list<array{number: int, striker: string, damage: int, attackerHp: int, defenderHp: int}>
      */
     public function toArray(): array
     {

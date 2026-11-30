@@ -9,14 +9,8 @@ final readonly class Reward
     public function __construct(
         public int $experience,
         public int $onions,
+        public int $medals,
+        public int $defenderMedals,
     ) {
-    }
-
-    /**
-     * @return array{experience: int, onions: int}
-     */
-    public function toArray(): array
-    {
-        return ['experience' => $this->experience, 'onions' => $this->onions];
     }
 }

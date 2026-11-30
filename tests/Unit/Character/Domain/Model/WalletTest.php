@@ -30,6 +30,15 @@ final class WalletTest extends TestCase
         self::assertSame(135, $wallet->earnOnions(0)->onions());
     }
 
+    public function testMedalsGrowAndShrinkButNeverBelowZero(): void
+    {
+        $wallet = Wallet::initial()->changeMedals(16)->changeMedals(-5);
+
+        self::assertSame(11, $wallet->medals());
+        self::assertSame(100, $wallet->onions());
+        self::assertSame(0, $wallet->changeMedals(-20)->medals());
+    }
+
     public function testCannotEarnNegativeOnions(): void
     {
         $this->expectException(InvalidCharacterData::class);

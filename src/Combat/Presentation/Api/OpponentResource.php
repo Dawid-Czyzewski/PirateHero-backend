@@ -11,49 +11,49 @@ use ApiPlatform\OpenApi\Model\Operation as OpenApiOperation;
 use ApiPlatform\OpenApi\Model\Response as OpenApiResponse;
 use App\Character\Presentation\Api\Output\CharacterAppearance;
 use App\Character\Presentation\Api\Output\CharacterStats;
-use App\Combat\Domain\Model\Npc;
-use App\Combat\Presentation\Api\State\NpcCollectionProvider;
+use App\Combat\Application\Query\ListOpponents\OpponentView;
+use App\Combat\Presentation\Api\State\OpponentCollectionProvider;
 
 #[ApiResource(
-    shortName: 'Npc',
+    shortName: 'Opponent',
     operations: [
         new GetCollection(
-            uriTemplate: '/npcs',
+            uriTemplate: '/me/opponents',
             paginationEnabled: false,
-            description: 'Lists the NPC opponents of the Octagon, ordered by level.',
+            description: 'Lists other players close in level and medals that the authenticated player can duel.',
             openapi: new OpenApiOperation(responses: [
                 '401' => new OpenApiResponse('Missing or invalid JWT.'),
+                '404' => new OpenApiResponse('Character not found.'),
             ]),
             security: "is_granted('ROLE_USER')",
-            provider: NpcCollectionProvider::class,
+            provider: OpponentCollectionProvider::class,
         ),
     ],
 )]
-final class NpcResource
+final class OpponentResource
 {
     public function __construct(
         #[ApiProperty(identifier: true)]
         public string $id,
         public string $nick,
         public int $level,
+        public int $medals,
         public int $maxHp,
         public CharacterStats $stats,
         public CharacterAppearance $look,
     ) {
     }
 
-    public static function fromNpc(Npc $npc): self
+    public static function fromView(OpponentView $view): self
     {
-        $fighter = $npc->fighter;
-        $look = $npc->look;
-
         return new self(
-            $npc->id,
-            $npc->nick(),
-            $fighter->level(),
-            $fighter->maxHp(),
-            new CharacterStats($fighter->strength(), $fighter->endurance(), $fighter->technique(), $fighter->charisma()),
-            new CharacterAppearance($look->face, $look->hair, $look->beard, $look->skin, $look->tattoo),
+            $view->id,
+            $view->nick,
+            $view->level,
+            $view->medals,
+            $view->maxHp,
+            new CharacterStats(...$view->stats),
+            new CharacterAppearance(...$view->look),
         );
     }
 }

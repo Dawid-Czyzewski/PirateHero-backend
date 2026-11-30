@@ -9,6 +9,7 @@ use App\Character\Domain\Model\Character;
 use App\Character\Domain\Model\CharacterId;
 use App\Character\Domain\Repository\CharacterRepository;
 use App\Shared\Domain\Model\UserId;
+use App\Shared\Infrastructure\Persistence\Doctrine\Type\UserIdType;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\EntityRepository;
@@ -44,6 +45,24 @@ final readonly class DoctrineCharacterRepository implements CharacterRepository
     public function ofUserId(UserId $userId): ?Character
     {
         return $this->repository()->findOneBy(['userId' => $userId]);
+    }
+
+    public function rivalsOf(UserId $excluded, int $level, int $medals, int $limit): array
+    {
+        $rivals = $this->entityManager->createQueryBuilder()
+            ->select('c', 'ABS(c.level.value - :level) AS HIDDEN levelGap', 'ABS(c.wallet.medals - :medals) AS HIDDEN medalsGap')
+            ->from(Character::class, 'c')
+            ->where('c.userId <> :excluded')
+            ->orderBy('levelGap', 'ASC')
+            ->addOrderBy('medalsGap', 'ASC')
+            ->setMaxResults($limit)
+            ->setParameter('excluded', $excluded, UserIdType::NAME)
+            ->setParameter('level', $level)
+            ->setParameter('medals', $medals)
+            ->getQuery()
+            ->getResult();
+
+        return $rivals;
     }
 
     /**

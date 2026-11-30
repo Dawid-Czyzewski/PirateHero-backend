@@ -13,11 +13,11 @@ final readonly class FightSimulator
     {
     }
 
-    public function winRate(Fighter $player, Fighter $npc, int $fights): float
+    public function winRate(Fighter $attacker, Fighter $defender, int $fights): float
     {
         $wins = 0;
         for ($i = 0; $i < $fights; ++$i) {
-            $wins += $this->engine->fight($player, $npc)->playerWon() ? 1 : 0;
+            $wins += $this->engine->fight($attacker, $defender)->attackerWon() ? 1 : 0;
         }
 
         return $fights > 0 ? $wins / $fights : 0.0;

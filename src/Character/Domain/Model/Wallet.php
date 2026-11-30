@@ -62,6 +62,11 @@ final readonly class Wallet
         return new self($this->onions + $amount, $this->goldTeeth, $this->reach, $this->medals);
     }
 
+    public function changeMedals(int $amount): self
+    {
+        return new self($this->onions, $this->goldTeeth, $this->reach, max(0, $this->medals + $amount));
+    }
+
     private static function assertNotNegative(string $field, int $value): void
     {
         if ($value < 0) {

@@ -121,8 +121,11 @@ Dokumentacja API (Swagger UI): <http://127.0.0.1:8000/api/docs>
 | `POST` | `/api/auth/refresh` | publiczny | Refresh token z cookie (albo `refresh_token` w body) → nowe cookie `access_token` i `refresh_token` (stary przestaje działać). |
 | `POST` | `/api/auth/logout` | publiczny | Unieważnia refresh token z cookie i kasuje oba cookie. Zawsze 204. |
 | `GET` | `/api/me` | `ROLE_USER` (cookie albo Bearer JWT) | Zalogowany użytkownik. 401 bez tokena. |
-| `POST` | `/api/characters` | `ROLE_USER` (Bearer JWT) | Tworzy postać zalogowanego gracza. Body: `face`, `hair`, `beard`, `tattoo` (0–7), `skin` (0–4). Zwraca 201 i postać, 401 bez tokena, 409 gdy gracz ma już postać (`Character already exists.`), 422 przy brakującym polu lub wartości spoza zakresu. |
-| `GET` | `/api/me/character` | `ROLE_USER` (Bearer JWT) | Postać zalogowanego gracza: 200, 401 bez tokena, 404 gdy gracz nie ma postaci (`Character not found.`). |
+| `POST` | `/api/characters` | `ROLE_USER` (cookie albo Bearer JWT) | Tworzy postać zalogowanego gracza. Body: `face`, `hair`, `beard`, `tattoo` (0–7), `skin` (0–4). Zwraca 201 i postać, 401 bez tokena, 409 gdy gracz ma już postać (`Character already exists.`), 422 przy brakującym polu lub wartości spoza zakresu. |
+| `GET` | `/api/me/character` | `ROLE_USER` (cookie albo Bearer JWT) | Postać zalogowanego gracza: `id`, `nick`, `level`, `maxHp`, `experience` (`current`, `required`), `stamina` (`current`, `max`, `nextPointInSeconds`), `fightPoints` (to samo dla Punktów walki), `stats`, `wallet`, `appearance`. 200, 401 bez tokena, 404 gdy gracz nie ma postaci (`Character not found.`). |
+| `GET` | `/api/me/opponents` | `ROLE_USER` (cookie albo Bearer JWT) | Rywale do pojedynku: 5 innych graczy z postacią, wylosowanych z 15 najbliższych poziomem (przy remisie liczbą Medali), rosnąco po poziomie. Każdy: `id` (id postaci), `nick`, `level`, `medals`, `maxHp`, `stats`, `look` (te same warianty co `appearance`). Nigdy nie zawiera pytającego; bez innych graczy pusta lista. 200, 401 bez tokena, 404 bez postaci. |
+| `POST` | `/api/me/duels` | `ROLE_USER` (cookie albo Bearer JWT) | Pojedynek z innym graczem: body `{"opponentId": "<uuid postaci>"}`. Obrońca nie musi być online, walczy jego postać. Kosztuje 1 punkt walki (pobierany przed walką). Zwraca `attacker`, `defender` (`id`, `look`, `fighter`), `winner` (`attacker`/`defender`), `knockout`, `rounds` (`number`, `striker`, `damage`, `attackerHp`, `defenderHp`), `reward` (`experience`, `onions`, `medals` – faktyczna zmiana Medali atakującego), `level` i `medals` (`before`, `after`), `fightPointCost`. Wygrana: +10 Medali (+2 za każdy poziom, o który rywal jest wyższy), XP = 20 + 5 × poziom rywala, Cebuliony = 10 + 5 × poziom rywala; obrońca traci 5 Medali. Przegrana: −5 Medali, 25% XP, 0 Cebulionów; obrońca bez zmian. Medale nigdy poniżej 0 (portfel, `Wallet::changeMedals`). 200, 401 bez tokena, 404 bez postaci albo przy nieznanym rywalu (`Opponent not found.`), 409 przy braku punktów walki albo ponownym ataku na tego samego rywala przed upływem 60 minut (`Z tym rywalem walczyłeś niedawno. Spróbuj za N min.`), 422 przy pustym lub błędnym `opponentId` albo ataku na siebie (`Nie możesz walczyć sam ze sobą.`). |
+| `POST` | `/api/me/character/training` | `ROLE_USER` (cookie albo Bearer JWT) | Trening cechy: body `{"stat": "strength"}` (`strength`, `endurance`, `technique`, `charisma`). Kosztuje 10 Kondychy i daje +1 do cechy. 200 i postać w tym samym formacie co `GET /api/me/character` (z nowym `maxHp`, gdy trenowana jest `endurance`), 401 bez tokena, 404 bez postaci, 409 przy za małej Kondysze (komunikat po polsku), 422 przy nieznanej lub brakującej cesze. |
 | `GET` | `/api/health` | publiczny | Stan API i połączenia z bazą: `{"status":"ok","db":"ok"}` (200) albo `{"status":"error","db":"error"}` (503). |
 | `GET` | `/api/docs` | publiczny | Dokumentacja OpenAPI / Swagger UI. |
 
@@ -168,10 +171,13 @@ Odpowiedź z postacią (201 i 200):
 ```json
 {
   "id": "01a1a83d-edcd-72a6-b36f-c1ed2127b9ee",
+  "nick": "Cebulak",
   "level": 1,
   "maxHp": 15,
+  "experience": {"current": 0, "required": 100},
+  "stamina": {"current": 100, "max": 100, "nextPointInSeconds": null},
   "stats": {"strength": 1, "endurance": 1, "technique": 1, "charisma": 1},
-  "wallet": {"cebuliony": 100, "zloteZeby": 10, "kondycha": 100, "zasiegi": 0, "medale": 0},
+  "wallet": {"onions": 100, "goldTeeth": 10, "reach": 0, "medals": 0},
   "appearance": {"face": 3, "hair": 1, "beard": 7, "skin": 4, "tattoo": 0}
 }
 ```
@@ -214,8 +220,13 @@ Zasady:
 - **Granice pilnuje Deptrac** (`deptrac.yaml`). Domena każdego kontekstu to osobna warstwa (`IdentityDomain`, `CharacterDomain`) i może zależeć wyłącznie od `SharedDomain`. Np. import klasy Symfony albo encji `User` w `Character/Domain` kończy się błędem.
 - **Tabela `characters`**: `Stats`, `Wallet`, `Appearance` i `Level` są embeddables (kolumny bez prefiksu), `user_id` jest unikalny (jedna postać na konto, `CharacterAlreadyExists`) i ma klucz obcy `fk_characters_user_id` do `users(id)` z `ON DELETE CASCADE`. Klucz obcy dodaje listener schematu `CharacterOwnerForeignKey`, bo agregaty odwołują się do siebie tylko przez ID, bez asocjacji Doctrine.
 - **`UserId` jest w shared kernel** (`Shared/Domain/Model`), więc `Character` odwołuje się do właściciela tylko przez to VO, bez zależności od encji `User`.
+- **Nick gracza w odpowiedzi postaci** pochodzi z Identity przez port `Character\Application\Player\PlayerNicks`. Adapter `IdentityPlayerNicks` (Character/Infrastructure) woła `GetUserHandler`, więc nick nie jest kopiowany do tabeli `characters`, a Character dalej trzyma tylko `UserId`.
 - **Zalogowany gracz** jest dostępny przez port `Shared\Application\Security\CurrentUser` (adapter `SymfonyCurrentUser` w Identity), więc `Character` nie zna `SecurityUser` ani JWT.
-- **Postać na start** (`Character::create`): poziom 1, wszystkie cechy (`strength`, `endurance`, `technique`, `charisma`) = 1, portfel: 100 Cebulionów, 10 Złotych Zębów, 100 Kondychy, 0 Zasięgów, 0 Medali. `maxHp() = endurance × 10 + level × 5` (na starcie 15). Wygląd: `face`, `hair`, `beard`, `tattoo` 0–7, `skin` 0–4.
+- **Postać na start** (`Character::create`): poziom 1, wszystkie cechy (`strength`, `endurance`, `technique`, `charisma`) = 1, 0 XP, portfel: 100 Cebulionów (`onions`), 10 Złotych Zębów (`goldTeeth`), pełna Kondycha (`stamina`, 100), 0 Zasięgów (`reach`), 0 Medali (`medals`). Kod i API używają nazw angielskich, polskie są tylko w interfejsie gry. `maxHp() = endurance × 10 + level × 5` (na starcie 15).
+- **Kondycha** (`Stamina`): 0–100, odnawia się o 1 punkt co 3 minuty do 100. Regeneracja jest liczona leniwie, bez crona: w bazie są punkty (`stamina`) i czas ostatniego naliczonego punktu (`stamina_updated_at`), a bieżąca wartość wynika z upływu czasu (`Stamina::current($now)`). Czas daje `Psr\Clock\ClockInterface`, w testach `MockClock`. `Character::spendStamina($cost, $now)` najpierw dolicza regenerację, a przy braku punktów rzuca `InsufficientStamina`. API zwraca `nextPointInSeconds`, czyli sekundy do kolejnego punktu, albo `null` przy pełnej Kondysze.
+- **Pojedynki** (kontekst Combat): `DuelHandler` toczy walkę `FightEngine` między postacią gracza (atakujący) a postacią rywala (obrońca), zapisuje nagrody obu stron i wpis w tabeli `duels` (`Duel`: kto, z kim, kiedy, wynik, zmiana Medali). Wpis służy do blokady ponownego ataku (60 minut, `Duel::minutesUntilRematch`). Walki z NPC zostały usunięte. `bin/combat-simulation.php` drukuje tabelę % wygranych atakującego dla graczy poziomów 1–8 o równych cechach.
+- **Punkty walki** (`FightPoints`): 0–10, odnawiają się o 1 punkt co 15 minut, start pełny, walka kosztuje 1 (`CombatBalance::FIGHT_POINT_COST`). Kondycha zostaje tylko na trening. Kolumny `fight_points` i `fight_points_updated_at`. Logikę leniwej regeneracji (`current`, `secondsToNextPoint`, `spend`) Kondycha i Punkty walki dziedziczą ze wspólnego `RegeneratingResource`; różnią się tylko maksimum, czasem na punkt i wyjątkiem braku (`InsufficientStamina`, `InsufficientFightPoints`).
+- **Doświadczenie** (`Character::gainExperience`): próg na kolejny poziom to 100 × obecny poziom (`Level::requiredExperience()`). XP ponad próg przechodzi na następny poziom, jedno przyznanie może dać kilka awansów (np. 350 XP z poziomu 1 daje poziom 3 i 50 XP). API pokazuje postęp jako `experience: { current, required }`. Wygląd: `face`, `hair`, `beard`, `tattoo` 0–7, `skin` 0–4.
 
 Przepływ rejestracji:
 
@@ -254,8 +265,10 @@ src/
     Application/
       Command/CreateCharacter/  CreateCharacterCommand + CreateCharacterHandler
       Query/GetMyCharacter/     GetMyCharacterQuery + GetMyCharacterHandler + CharacterView
+      Player/                   PlayerNicks (port: nick gracza z Identity)
     Infrastructure/
       Persistence/Doctrine/   DoctrineCharacterRepository, Type/CharacterIdType, Mapping/ (Character + embeddables), Schema/CharacterOwnerForeignKey
+      Identity/               IdentityPlayerNicks (adapter portu PlayerNicks)
     Presentation/
       Api/                    CharacterResource, CreateCharacterInput, Output/, State/ (CreateCharacterProcessor, MyCharacterProvider)
   Shared/
@@ -270,7 +283,7 @@ tests/
   Unit/         testy jednostkowe per kontekst i warstwa (VO Identity, Character i Shared, maxHp, wartości startowe postaci, handlery z repozytorium in-memory)
   Integration/  testy repozytoriów na bazie testowej (zapis i odczyt postaci, jedna postać na konto, klucz obcy, kaskada)
   Functional/   testy HTTP na ApiTestCase: register, login, refresh, me z tokenem i bez, postać (401, 201, 409, 422, 200, 404), health, docs, CORS
-  Double/       InMemoryUserRepository, InMemoryCharacterRepository, FakePasswordHasher, FixedCurrentUser, UserMother
+  Double/       InMemoryUserRepository, InMemoryCharacterRepository, InMemoryPlayerNicks, FakePasswordHasher, FixedCurrentUser, UserMother
   Factory/      fabryki Foundry
 migrations/     migracje Doctrine
 deptrac.yaml    reguły warstw

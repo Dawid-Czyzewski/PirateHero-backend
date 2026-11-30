@@ -47,6 +47,18 @@ final class InMemoryCharacterRepository implements CharacterRepository
         return null;
     }
 
+    public function rivalsOf(UserId $excluded, int $level, int $medals, int $limit): array
+    {
+        $rivals = array_values(array_filter(
+            $this->characters,
+            static fn (Character $character): bool => !$character->userId()->equals($excluded),
+        ));
+        usort($rivals, static fn (Character $a, Character $b): int => [abs($a->level()->value() - $level), abs($a->wallet()->medals() - $medals)]
+            <=> [abs($b->level()->value() - $level), abs($b->wallet()->medals() - $medals)]);
+
+        return \array_slice($rivals, 0, $limit);
+    }
+
     public function count(): int
     {
         return \count($this->characters);
