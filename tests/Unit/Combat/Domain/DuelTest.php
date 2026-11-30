@@ -10,7 +10,6 @@ use App\Combat\Domain\Model\DuelId;
 use App\Combat\Domain\Model\FighterSide;
 use App\Combat\Domain\Model\FightLog;
 use App\Combat\Domain\Model\FightResult;
-use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 final class DuelTest extends TestCase
@@ -25,22 +24,9 @@ final class DuelTest extends TestCase
         self::assertSame(10, $duel->attackerMedalsChange());
     }
 
-    /**
-     * @return iterable<string, array{string, int}>
-     */
-    public static function rematchTimes(): iterable
+    public function testRemembersWhenTheDuelWasFought(): void
     {
-        yield 'right after the duel' => ['2026-11-30 12:00:00', 60];
-        yield 'half a minute later' => ['2026-11-30 12:00:30', 60];
-        yield 'after 59 minutes' => ['2026-11-30 12:59:00', 1];
-        yield 'after an hour' => ['2026-11-30 13:00:00', 0];
-        yield 'next day' => ['2026-12-01 12:00:00', 0];
-    }
-
-    #[DataProvider('rematchTimes')]
-    public function testAllowsARematchAfterAnHour(string $now, int $minutesLeft): void
-    {
-        self::assertSame($minutesLeft, self::duelAt('2026-11-30 12:00:00')->minutesUntilRematch(new \DateTimeImmutable($now)));
+        self::assertEquals(new \DateTimeImmutable('2026-11-30 12:00:00'), self::duelAt('2026-11-30 12:00:00')->foughtAt());
     }
 
     private static function duelAt(string $time): Duel

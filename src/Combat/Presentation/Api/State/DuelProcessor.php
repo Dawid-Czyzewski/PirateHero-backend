@@ -10,7 +10,6 @@ use App\Character\Domain\Exception\CharacterNotFound;
 use App\Character\Domain\Exception\InsufficientFightPoints;
 use App\Combat\Application\Command\Duel\DuelHandler;
 use App\Combat\Domain\Exception\OpponentNotFound;
-use App\Combat\Domain\Exception\RematchTooSoon;
 use App\Combat\Domain\Exception\SelfDuel;
 use App\Combat\Presentation\Api\DuelInput;
 use App\Combat\Presentation\Api\DuelResource;
@@ -45,8 +44,6 @@ final readonly class DuelProcessor implements ProcessorInterface
             throw new UnprocessableEntityHttpException('Nie możesz walczyć sam ze sobą.');
         } catch (InsufficientFightPoints $e) {
             throw new ConflictHttpException(\sprintf('Za mało punktów walki: potrzeba %d, masz %d.', $e->cost, $e->available));
-        } catch (RematchTooSoon $e) {
-            throw new ConflictHttpException(\sprintf('Z tym rywalem walczyłeś niedawno. Spróbuj za %d min.', $e->minutesLeft));
         }
     }
 }

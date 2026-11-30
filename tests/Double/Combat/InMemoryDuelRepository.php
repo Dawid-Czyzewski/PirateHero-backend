@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Tests\Double\Combat;
 
-use App\Combat\Domain\Model\CombatantId;
 use App\Combat\Domain\Model\Duel;
 use App\Combat\Domain\Model\DuelId;
 use App\Combat\Domain\Repository\DuelRepository;
@@ -23,19 +22,6 @@ final class InMemoryDuelRepository implements DuelRepository
     public function save(Duel $duel): void
     {
         $this->duels[] = $duel;
-    }
-
-    public function latestBetween(CombatantId $attackerId, CombatantId $defenderId): ?Duel
-    {
-        $latest = null;
-        foreach ($this->duels as $duel) {
-            if ($duel->attackerId()->equals($attackerId) && $duel->defenderId()->equals($defenderId)
-                && (null === $latest || $duel->foughtAt() > $latest->foughtAt())) {
-                $latest = $duel;
-            }
-        }
-
-        return $latest;
     }
 
     /**

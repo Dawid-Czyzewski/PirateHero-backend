@@ -78,18 +78,21 @@ final class DuelApiTest extends FunctionalTestCase
         self::assertSame(0, self::data($this->getJson('/api/me/character', $rivalToken))['wallet']['medals']);
     }
 
-    public function testRefusesARematchWithinAnHour(): void
+    public function testFightsTheSameRivalAgainUntilFightPointsRunOut(): void
     {
         $token = $this->playerWithCharacter('gracz@example.com', 'Cebulak');
         $this->playerWithCharacter('rywal@example.com', 'Rywal');
         $opponentId = $this->onlyOpponentId($token);
-        $this->postJson('/api/me/duels', ['opponentId' => $opponentId], $token);
-        self::assertResponseIsSuccessful();
+
+        for ($duel = 1; $duel <= 10; ++$duel) {
+            $this->postJson('/api/me/duels', ['opponentId' => $opponentId], $token);
+            self::assertResponseIsSuccessful();
+        }
 
         $data = self::data($this->postJson('/api/me/duels', ['opponentId' => $opponentId], $token));
 
         self::assertResponseStatusCodeSame(409);
-        self::assertMatchesRegularExpression('/^Z tym rywalem walczyłeś niedawno\. Spróbuj za (60|59) min\.$/', $data['detail'] ?? '');
+        self::assertSame('Za mało punktów walki: potrzeba 1, masz 0.', $data['detail'] ?? null);
     }
 
     public function testRefusesToDuelOneself(): void

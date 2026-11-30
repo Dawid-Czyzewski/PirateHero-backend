@@ -6,8 +6,6 @@ namespace App\Combat\Domain\Model;
 
 class Duel
 {
-    private const SECONDS_PER_MINUTE = 60;
-
     private function __construct(
         private readonly DuelId $id,
         private readonly CombatantId $attackerId,
@@ -57,13 +55,5 @@ class Duel
     public function attackerMedalsChange(): int
     {
         return $this->attackerMedalsChange;
-    }
-
-    public function minutesUntilRematch(\DateTimeImmutable $now): int
-    {
-        $elapsed = $now->getTimestamp() - $this->foughtAt->getTimestamp();
-        $left = CombatBalance::REMATCH_COOLDOWN_MINUTES * self::SECONDS_PER_MINUTE - $elapsed;
-
-        return $left > 0 ? (int) ceil($left / self::SECONDS_PER_MINUTE) : 0;
     }
 }

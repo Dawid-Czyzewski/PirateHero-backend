@@ -21,7 +21,7 @@ use App\Combat\Presentation\Api\State\DuelProcessor;
             openapi: new OpenApiOperation(responses: [
                 '401' => new OpenApiResponse('Missing or invalid JWT.'),
                 '404' => new OpenApiResponse('Character or opponent not found.'),
-                '409' => new OpenApiResponse('Not enough fight points or rematch too soon.'),
+                '409' => new OpenApiResponse('Not enough fight points.'),
                 '422' => new OpenApiResponse('Invalid opponent id or a duel with oneself.'),
             ]),
             security: "is_granted('ROLE_USER')",

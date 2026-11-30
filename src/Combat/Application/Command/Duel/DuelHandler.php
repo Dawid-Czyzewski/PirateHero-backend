@@ -12,7 +12,6 @@ use App\Character\Domain\Model\CharacterId;
 use App\Character\Domain\Repository\CharacterRepository;
 use App\Combat\Application\Combatant\Combatants;
 use App\Combat\Domain\Exception\OpponentNotFound;
-use App\Combat\Domain\Exception\RematchTooSoon;
 use App\Combat\Domain\Exception\SelfDuel;
 use App\Combat\Domain\Model\CombatBalance;
 use App\Combat\Domain\Model\Duel;
@@ -41,7 +40,6 @@ final readonly class DuelHandler
      * @throws CharacterNotFound
      * @throws OpponentNotFound
      * @throws SelfDuel
-     * @throws RematchTooSoon
      * @throws InsufficientFightPoints
      */
     public function __invoke(DuelCommand $command): DuelView
@@ -50,7 +48,6 @@ final readonly class DuelHandler
         $userId = UserId::fromString($command->userId);
         $attacker = $this->characters->ofUserId($userId) ?? throw CharacterNotFound::forUser($userId);
         $defender = $this->opponentOf($attacker, $command->opponentId);
-        $this->assertRematchAllowed($attacker, $defender, $now);
 
         $attacker->spendFightPoints(CombatBalance::FIGHT_POINT_COST, $now);
         $attackerFighter = Combatants::fighterOf($attacker, $this->nicks->nickOf($userId));
@@ -86,14 +83,6 @@ final readonly class DuelHandler
         }
 
         return $this->characters->ofId($defenderId) ?? throw OpponentNotFound::withId($opponentId);
-    }
-
-    private function assertRematchAllowed(Character $attacker, Character $defender, \DateTimeImmutable $now): void
-    {
-        $minutesLeft = $this->duels->latestBetween(Combatants::idOf($attacker), Combatants::idOf($defender))?->minutesUntilRematch($now) ?? 0;
-        if ($minutesLeft > 0) {
-            throw RematchTooSoon::inMinutes($minutesLeft);
-        }
     }
 
     private static function award(Character $attacker, Character $defender, Reward $reward): void

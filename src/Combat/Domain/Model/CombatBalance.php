@@ -31,7 +31,6 @@ final class CombatBalance
 
     public const OPPONENT_POOL_SIZE = 15;
     public const OPPONENTS_SHOWN = 5;
-    public const REMATCH_COOLDOWN_MINUTES = 60;
 
     private function __construct()
     {

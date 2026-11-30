@@ -13,7 +13,6 @@ use App\Character\Domain\Model\Stat;
 use App\Combat\Application\Command\Duel\DuelCommand;
 use App\Combat\Application\Command\Duel\DuelHandler;
 use App\Combat\Domain\Exception\OpponentNotFound;
-use App\Combat\Domain\Exception\RematchTooSoon;
 use App\Combat\Domain\Exception\SelfDuel;
 use App\Combat\Domain\Service\FightEngine;
 use App\Combat\Domain\Service\RewardPolicy;
@@ -92,22 +91,15 @@ final class DuelHandlerTest extends TestCase
         self::assertSame(0, $this->saved(self::DEFENDER_USER)->wallet()->medals());
     }
 
-    public function testRefusesARematchWithinAnHour(): void
+    public function testFightsTheSameRivalTwiceInARow(): void
     {
         $this->savePair();
-        $this->handler()(new DuelCommand(self::ATTACKER_USER, self::DEFENDER_ID));
-        $this->clock->sleep(30 * 60);
 
-        try {
-            $this->handler()(new DuelCommand(self::ATTACKER_USER, self::DEFENDER_ID));
-            self::fail('Expected the rematch to be refused.');
-        } catch (RematchTooSoon $e) {
-            self::assertSame(30, $e->minutesLeft);
-        }
-
-        $this->clock->sleep(30 * 60);
         $this->handler()(new DuelCommand(self::ATTACKER_USER, self::DEFENDER_ID));
+        $this->handler()(new DuelCommand(self::ATTACKER_USER, self::DEFENDER_ID));
+
         self::assertCount(2, $this->duels->all());
+        self::assertSame(8, $this->saved(self::ATTACKER_USER)->fightPoints()->current($this->clock->now()));
     }
 
     public function testRefusesWithoutFightPointsAndChangesNothing(): void
