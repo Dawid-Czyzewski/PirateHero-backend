@@ -12,13 +12,18 @@ use ApiPlatform\OpenApi\Model\Operation as OpenApiOperation;
 use ApiPlatform\OpenApi\Model\Response as OpenApiResponse;
 use App\Character\Application\Query\GetMyCharacter\CharacterView;
 use App\Character\Presentation\Api\Output\CharacterAppearance;
+use App\Character\Presentation\Api\Output\CharacterEquipment;
 use App\Character\Presentation\Api\Output\CharacterExperience;
 use App\Character\Presentation\Api\Output\CharacterPool;
 use App\Character\Presentation\Api\Output\CharacterStats;
 use App\Character\Presentation\Api\Output\CharacterWallet;
+use App\Character\Presentation\Api\Output\ItemOutput;
+use App\Character\Presentation\Api\State\BuyItemProcessor;
 use App\Character\Presentation\Api\State\CreateCharacterProcessor;
+use App\Character\Presentation\Api\State\EquipItemProcessor;
 use App\Character\Presentation\Api\State\MyCharacterProvider;
 use App\Character\Presentation\Api\State\TrainStatProcessor;
+use App\Character\Presentation\Api\State\UnequipItemProcessor;
 
 #[ApiResource(
     shortName: 'Character',
@@ -58,6 +63,45 @@ use App\Character\Presentation\Api\State\TrainStatProcessor;
             input: TrainStatInput::class,
             processor: TrainStatProcessor::class,
         ),
+        new Post(
+            uriTemplate: '/me/shop/purchases',
+            status: 200,
+            description: 'Buys an item for onions into the backpack and returns the updated character.',
+            openapi: new OpenApiOperation(responses: [
+                '401' => new OpenApiResponse('Missing or invalid JWT.'),
+                '404' => new OpenApiResponse('Character or item not found.'),
+                '409' => new OpenApiResponse('Not enough onions or the backpack is full.'),
+            ]),
+            security: "is_granted('ROLE_USER')",
+            input: ItemInput::class,
+            processor: BuyItemProcessor::class,
+        ),
+        new Post(
+            uriTemplate: '/me/equipment/equip',
+            status: 200,
+            description: 'Moves an item from the backpack to its slot; the item worn there goes back to the backpack.',
+            openapi: new OpenApiOperation(responses: [
+                '401' => new OpenApiResponse('Missing or invalid JWT.'),
+                '404' => new OpenApiResponse('Character not found, unknown item or item not in the backpack.'),
+                '409' => new OpenApiResponse('Level too low for the item.'),
+            ]),
+            security: "is_granted('ROLE_USER')",
+            input: ItemInput::class,
+            processor: EquipItemProcessor::class,
+        ),
+        new Post(
+            uriTemplate: '/me/equipment/unequip',
+            status: 200,
+            description: 'Moves the item worn in a slot back to the backpack.',
+            openapi: new OpenApiOperation(responses: [
+                '401' => new OpenApiResponse('Missing or invalid JWT.'),
+                '404' => new OpenApiResponse('Character not found.'),
+                '409' => new OpenApiResponse('The slot is empty or the backpack is full.'),
+            ]),
+            security: "is_granted('ROLE_USER')",
+            input: UnequipInput::class,
+            processor: UnequipItemProcessor::class,
+        ),
     ],
     normalizationContext: ['skip_null_values' => false],
 )]
@@ -73,8 +117,13 @@ final class CharacterResource
         public CharacterPool $stamina,
         public CharacterPool $fightPoints,
         public CharacterStats $stats,
+        public CharacterStats $bonuses,
+        public CharacterStats $effectiveStats,
         public CharacterWallet $wallet,
         public CharacterAppearance $appearance,
+        public CharacterEquipment $equipment,
+        /** @var list<ItemOutput> */
+        public array $backpack,
     ) {
     }
 
@@ -89,8 +138,12 @@ final class CharacterResource
             new CharacterPool(...$view->stamina),
             new CharacterPool(...$view->fightPoints),
             new CharacterStats(...$view->stats),
+            new CharacterStats(...$view->bonuses),
+            new CharacterStats(...$view->effectiveStats),
             new CharacterWallet(...$view->wallet),
             new CharacterAppearance(...$view->appearance),
+            CharacterEquipment::fromViews($view->equipment),
+            array_map(ItemOutput::fromView(...), $view->backpack),
         );
     }
 }

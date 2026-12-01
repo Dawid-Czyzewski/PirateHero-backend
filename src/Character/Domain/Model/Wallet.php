@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Character\Domain\Model;
 
+use App\Character\Domain\Exception\InsufficientOnions;
 use App\Character\Domain\Exception\InvalidCharacterData;
 
 final readonly class Wallet
@@ -60,6 +61,16 @@ final readonly class Wallet
         self::assertNotNegative('onions', $amount);
 
         return new self($this->onions + $amount, $this->goldTeeth, $this->reach, $this->medals);
+    }
+
+    public function spendOnions(int $amount): self
+    {
+        self::assertNotNegative('onions', $amount);
+        if ($amount > $this->onions) {
+            throw InsufficientOnions::forPrice($amount, $this->onions);
+        }
+
+        return new self($this->onions - $amount, $this->goldTeeth, $this->reach, $this->medals);
     }
 
     public function changeMedals(int $amount): self

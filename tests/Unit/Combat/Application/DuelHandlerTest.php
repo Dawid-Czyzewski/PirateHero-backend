@@ -9,6 +9,7 @@ use App\Character\Domain\Exception\InsufficientFightPoints;
 use App\Character\Domain\Model\Appearance;
 use App\Character\Domain\Model\Character;
 use App\Character\Domain\Model\CharacterId;
+use App\Character\Domain\Model\ItemCatalog;
 use App\Character\Domain\Model\Stat;
 use App\Combat\Application\Command\Duel\DuelCommand;
 use App\Combat\Application\Command\Duel\DuelHandler;
@@ -89,6 +90,24 @@ final class DuelHandlerTest extends TestCase
         self::assertSame(['experience' => 6, 'onions' => 0, 'medals' => 0], $view->reward);
         self::assertSame(0, $this->saved(self::ATTACKER_USER)->wallet()->medals());
         self::assertSame(0, $this->saved(self::DEFENDER_USER)->wallet()->medals());
+    }
+
+    public function testBothSidesFightWithTheirWornItems(): void
+    {
+        $attacker = $this->character(self::ATTACKER_ID, self::ATTACKER_USER);
+        $defender = $this->character(self::DEFENDER_ID, self::DEFENDER_USER);
+        foreach ([[$attacker, 'gloves-1'], [$defender, 'shorts-1']] as [$character, $itemId]) {
+            $character->buy(ItemCatalog::find($itemId));
+            $character->equip(ItemCatalog::find($itemId));
+            $this->characters->save($character);
+        }
+
+        $view = $this->handler()(new DuelCommand(self::ATTACKER_USER, self::DEFENDER_ID));
+
+        self::assertSame(2, $view->attacker['strength']);
+        self::assertSame(15, $view->attacker['maxHp']);
+        self::assertSame(2, $view->defender['fighter']['endurance']);
+        self::assertSame(25, $view->defender['fighter']['maxHp']);
     }
 
     public function testFightsTheSameRivalTwiceInARow(): void

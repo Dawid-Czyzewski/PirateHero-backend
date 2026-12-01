@@ -12,7 +12,7 @@ final class Combatants
 {
     public static function fighterOf(Character $character, string $nick): Fighter
     {
-        $stats = $character->stats();
+        $stats = $character->effectiveStats();
 
         return new Fighter(
             $nick,
@@ -34,7 +34,7 @@ final class Combatants
      */
     public static function statsOf(Character $character): array
     {
-        $stats = $character->stats();
+        $stats = $character->effectiveStats();
 
         return [
             'strength' => $stats->strength(),

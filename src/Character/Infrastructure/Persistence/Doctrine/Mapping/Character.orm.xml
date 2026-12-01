@@ -16,5 +16,8 @@
         <embedded name="fightPoints" class="App\Character\Domain\Model\FightPoints" use-column-prefix="false"/>
         <embedded name="wallet" class="App\Character\Domain\Model\Wallet" use-column-prefix="false"/>
         <embedded name="appearance" class="App\Character\Domain\Model\Appearance" use-column-prefix="false"/>
+
+        <field name="equipment" type="equipment" column="equipment"/>
+        <field name="backpack" type="backpack" column="backpack"/>
     </entity>
 </doctrine-mapping>

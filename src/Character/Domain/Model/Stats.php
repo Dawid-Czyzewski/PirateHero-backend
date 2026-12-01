@@ -38,14 +38,19 @@ final readonly class Stats
         };
     }
 
-    public function trained(Stat $stat): self
+    public function boosted(Stat $stat, int $bonus): self
     {
         return new self(
-            $this->strength + self::gain(Stat::Strength, $stat),
-            $this->endurance + self::gain(Stat::Endurance, $stat),
-            $this->technique + self::gain(Stat::Technique, $stat),
-            $this->charisma + self::gain(Stat::Charisma, $stat),
+            $this->strength + self::bonusFor(Stat::Strength, $stat, $bonus),
+            $this->endurance + self::bonusFor(Stat::Endurance, $stat, $bonus),
+            $this->technique + self::bonusFor(Stat::Technique, $stat, $bonus),
+            $this->charisma + self::bonusFor(Stat::Charisma, $stat, $bonus),
         );
+    }
+
+    public function trained(Stat $stat): self
+    {
+        return $this->boosted($stat, self::TRAINING_GAIN);
     }
 
     public function strength(): int
@@ -68,9 +73,9 @@ final readonly class Stats
         return $this->charisma;
     }
 
-    private static function gain(Stat $stat, Stat $trained): int
+    private static function bonusFor(Stat $stat, Stat $boosted, int $bonus): int
     {
-        return $stat === $trained ? self::TRAINING_GAIN : 0;
+        return $stat === $boosted ? $bonus : 0;
     }
 
     private static function assertAtLeastMin(string $field, int $value): void

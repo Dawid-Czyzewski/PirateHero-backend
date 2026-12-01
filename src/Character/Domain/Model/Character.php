@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Character\Domain\Model;
 
+use App\Character\Domain\Exception\LevelTooLow;
+use App\Character\Domain\Exception\SlotEmpty;
 use App\Shared\Domain\Model\UserId;
 
 class Character
@@ -20,6 +22,8 @@ class Character
         private FightPoints $fightPoints,
         private Wallet $wallet,
         private Appearance $appearance,
+        private Equipment $equipment,
+        private Backpack $backpack,
     ) {
     }
 
@@ -35,6 +39,8 @@ class Character
             FightPoints::full($now),
             Wallet::initial(),
             $appearance,
+            Equipment::empty(),
+            Backpack::empty(),
         );
     }
 
@@ -123,8 +129,62 @@ class Character
         return $this->appearance;
     }
 
+    public function equipment(): Equipment
+    {
+        return $this->equipment;
+    }
+
+    public function backpack(): Backpack
+    {
+        return $this->backpack;
+    }
+
+    public function buy(Item $item): void
+    {
+        $backpack = $this->backpack->add($item->id);
+        $this->wallet = $this->wallet->spendOnions($item->price);
+        $this->backpack = $backpack;
+    }
+
+    public function equip(Item $item): void
+    {
+        if ($this->level->value() < $item->requiredLevel) {
+            throw LevelTooLow::forItem($item->requiredLevel, $this->level->value());
+        }
+        $backpack = $this->backpack->remove($item->id);
+        $worn = $this->equipment->itemIn($item->slot);
+
+        $this->backpack = null === $worn ? $backpack : $backpack->add($worn);
+        $this->equipment = $this->equipment->with($item->slot, $item->id);
+    }
+
+    public function unequip(Slot $slot): void
+    {
+        $worn = $this->equipment->itemIn($slot) ?? throw SlotEmpty::of($slot);
+
+        $this->backpack = $this->backpack->add($worn);
+        $this->equipment = $this->equipment->with($slot, null);
+    }
+
+    /**
+     * @return list<Item>
+     */
+    public function equippedItems(): array
+    {
+        return array_map(ItemCatalog::find(...), $this->equipment->wornItemIds());
+    }
+
+    public function effectiveStats(): Stats
+    {
+        return array_reduce(
+            $this->equippedItems(),
+            static fn (Stats $stats, Item $item): Stats => $stats->boosted($item->bonusStat, $item->bonusValue),
+            $this->stats,
+        );
+    }
+
     public function maxHp(): int
     {
-        return HitPoints::maximum($this->stats, $this->level)->value();
+        return HitPoints::maximum($this->effectiveStats(), $this->level)->value();
     }
 }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Unit\Character\Domain\Model;
 
+use App\Character\Domain\Exception\InsufficientOnions;
 use App\Character\Domain\Exception\InvalidCharacterData;
 use App\Character\Domain\Model\Wallet;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -76,6 +77,24 @@ final class WalletTest extends TestCase
             self::fail('Expected InvalidCharacterData');
         } catch (InvalidCharacterData $e) {
             self::assertSame($field, $e->field);
+        }
+    }
+
+    public function testSpendingOnionsLowersOnlyTheOnions(): void
+    {
+        $wallet = Wallet::initial()->spendOnions(100);
+
+        self::assertSame(0, $wallet->onions());
+        self::assertSame(10, $wallet->goldTeeth());
+    }
+
+    public function testRefusesToSpendMoreOnionsThanItHas(): void
+    {
+        try {
+            Wallet::initial()->spendOnions(101);
+            self::fail('Expected InsufficientOnions');
+        } catch (InsufficientOnions $e) {
+            self::assertSame([101, 100], [$e->price, $e->available]);
         }
     }
 }
