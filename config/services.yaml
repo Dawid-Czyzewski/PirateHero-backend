@@ -40,7 +40,7 @@ services:
     App\Character\Domain\Repository\CharacterRepository: '@App\Character\Infrastructure\Persistence\Doctrine\DoctrineCharacterRepository'
     App\Character\Application\Player\PlayerNicks: '@App\Character\Infrastructure\Identity\IdentityPlayerNicks'
     App\Shared\Application\Security\CurrentUser: '@App\Identity\Infrastructure\Security\SymfonyCurrentUser'
-    App\Combat\Domain\Random\RandomIntProvider: '@App\Combat\Infrastructure\Random\PhpRandomIntProvider'
+    App\Shared\Domain\Random\RandomIntProvider: '@App\Shared\Infrastructure\Random\PhpRandomIntProvider'
     App\Combat\Domain\Repository\DuelRepository: '@App\Combat\Infrastructure\Persistence\Doctrine\DoctrineDuelRepository'
 
     # add more service definitions when explicit configuration is needed

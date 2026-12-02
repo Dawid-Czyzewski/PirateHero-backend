@@ -14,7 +14,7 @@ use App\Combat\Application\Query\ListOpponents\OpponentView;
 use App\Shared\Domain\Model\UserId;
 use App\Tests\Double\Character\InMemoryCharacterRepository;
 use App\Tests\Double\Character\InMemoryPlayerNicks;
-use App\Tests\Double\Combat\SequenceRandomIntProvider;
+use App\Tests\Double\Shared\SequenceRandomIntProvider;
 use PHPUnit\Framework\TestCase;
 
 final class ListOpponentsHandlerTest extends TestCase

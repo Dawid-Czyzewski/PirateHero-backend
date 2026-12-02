@@ -5,7 +5,7 @@ declare(strict_types=1);
 use App\Combat\Application\Simulation\FightSimulator;
 use App\Combat\Domain\Model\Fighter;
 use App\Combat\Domain\Service\FightEngine;
-use App\Combat\Infrastructure\Random\PhpRandomIntProvider;
+use App\Shared\Infrastructure\Random\PhpRandomIntProvider;
 
 require dirname(__DIR__).'/vendor/autoload.php';
 

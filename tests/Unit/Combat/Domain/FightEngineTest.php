@@ -9,7 +9,7 @@ use App\Combat\Domain\Model\Fighter;
 use App\Combat\Domain\Model\FighterSide;
 use App\Combat\Domain\Model\Round;
 use App\Combat\Domain\Service\FightEngine;
-use App\Tests\Double\Combat\SequenceRandomIntProvider;
+use App\Tests\Double\Shared\SequenceRandomIntProvider;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 

@@ -19,5 +19,6 @@
 
         <field name="equipment" type="equipment" column="equipment"/>
         <field name="backpack" type="backpack" column="backpack"/>
+        <field name="shopOffer" type="shop_offer" column="shop_offer"/>
     </entity>
 </doctrine-mapping>

@@ -9,7 +9,6 @@ use App\Character\Domain\Exception\InsufficientFightPoints;
 use App\Character\Domain\Model\Appearance;
 use App\Character\Domain\Model\Character;
 use App\Character\Domain\Model\CharacterId;
-use App\Character\Domain\Model\ItemCatalog;
 use App\Character\Domain\Model\Stat;
 use App\Combat\Application\Command\Duel\DuelCommand;
 use App\Combat\Application\Command\Duel\DuelHandler;
@@ -20,8 +19,9 @@ use App\Combat\Domain\Service\RewardPolicy;
 use App\Shared\Domain\Model\UserId;
 use App\Tests\Double\Character\InMemoryCharacterRepository;
 use App\Tests\Double\Character\InMemoryPlayerNicks;
+use App\Tests\Double\Character\ScriptedShop;
 use App\Tests\Double\Combat\InMemoryDuelRepository;
-use App\Tests\Double\Combat\SequenceRandomIntProvider;
+use App\Tests\Double\Shared\SequenceRandomIntProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Clock\MockClock;
 
@@ -96,9 +96,10 @@ final class DuelHandlerTest extends TestCase
     {
         $attacker = $this->character(self::ATTACKER_ID, self::ATTACKER_USER);
         $defender = $this->character(self::DEFENDER_ID, self::DEFENDER_USER);
-        foreach ([[$attacker, 'gloves-1'], [$defender, 'shorts-1']] as [$character, $itemId]) {
-            $character->buy(ItemCatalog::find($itemId));
-            $character->equip(ItemCatalog::find($itemId));
+        foreach ([[$attacker, ScriptedShop::GLOVES], [$defender, ScriptedShop::SHORTS]] as [$character, $itemId]) {
+            ScriptedShop::stock($character, $this->clock->now());
+            $character->buy($itemId);
+            $character->equip($itemId);
             $this->characters->save($character);
         }
 

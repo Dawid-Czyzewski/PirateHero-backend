@@ -12,16 +12,16 @@ final readonly class ItemOutput
         public string $id,
         public string $slot,
         public int $tier,
+        public int $level,
         public string $name,
         public ItemBonus $bonus,
-        public int $requiredLevel,
         public int $price,
     ) {
     }
 
     public static function fromView(ItemView $view): self
     {
-        return new self($view->id, $view->slot, $view->tier, $view->name, new ItemBonus(...$view->bonus), $view->requiredLevel, $view->price);
+        return new self($view->id, $view->slot, $view->tier, $view->level, $view->name, new ItemBonus(...$view->bonus), $view->price);
     }
 
     public static function fromNullableView(?ItemView $view): ?self

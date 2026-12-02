@@ -9,8 +9,8 @@ use App\Character\Domain\Exception\CharacterNotFound;
 use App\Character\Domain\Model\Character;
 use App\Character\Domain\Repository\CharacterRepository;
 use App\Combat\Domain\Model\CombatBalance;
-use App\Combat\Domain\Random\RandomIntProvider;
 use App\Shared\Domain\Model\UserId;
+use App\Shared\Domain\Random\RandomIntProvider;
 
 final readonly class ListOpponentsHandler
 {

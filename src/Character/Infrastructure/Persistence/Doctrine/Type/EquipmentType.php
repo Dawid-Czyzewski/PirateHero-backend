@@ -24,9 +24,9 @@ final class EquipmentType extends JsonType
 
     public function convertToPHPValue(mixed $value, AbstractPlatform $platform): Equipment
     {
-        /** @var array<string, string|null>|null $itemIds */
-        $itemIds = parent::convertToPHPValue($value, $platform);
+        /** @var array<string, array{id: string, slot: string, tier: int, level: int}|null>|null $items */
+        $items = parent::convertToPHPValue($value, $platform);
 
-        return Equipment::fromArray($itemIds ?? []);
+        return Equipment::fromArray($items ?? []);
     }
 }

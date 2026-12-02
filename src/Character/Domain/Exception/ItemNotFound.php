@@ -13,6 +13,6 @@ final class ItemNotFound extends \DomainException
 
     public static function withId(string $itemId): self
     {
-        return new self($itemId, \sprintf('Item %s not found.', $itemId));
+        return new self($itemId, \sprintf('Item %s is not on offer in the shop.', $itemId));
     }
 }

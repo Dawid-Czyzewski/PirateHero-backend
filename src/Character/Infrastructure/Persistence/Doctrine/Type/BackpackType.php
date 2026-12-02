@@ -19,14 +19,14 @@ final class BackpackType extends JsonType
             throw InvalidType::new($value, self::class, [Backpack::class]);
         }
 
-        return (string) parent::convertToDatabaseValue($value->itemIds(), $platform);
+        return (string) parent::convertToDatabaseValue($value->toArray(), $platform);
     }
 
     public function convertToPHPValue(mixed $value, AbstractPlatform $platform): Backpack
     {
-        /** @var list<string>|null $itemIds */
-        $itemIds = parent::convertToPHPValue($value, $platform);
+        /** @var list<array{id: string, slot: string, tier: int, level: int}>|null $items */
+        $items = parent::convertToPHPValue($value, $platform);
 
-        return Backpack::fromArray($itemIds ?? []);
+        return Backpack::fromArray($items ?? []);
     }
 }

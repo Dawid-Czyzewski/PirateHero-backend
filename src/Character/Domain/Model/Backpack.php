@@ -12,9 +12,9 @@ final readonly class Backpack
     public const CAPACITY = 16;
 
     /**
-     * @param list<string> $itemIds
+     * @param list<Item> $items
      */
-    private function __construct(private array $itemIds)
+    private function __construct(private array $items)
     {
     }
 
@@ -24,39 +24,53 @@ final readonly class Backpack
     }
 
     /**
-     * @param list<string> $itemIds
+     * @param list<array{id: string, slot: string, tier: int, level: int}> $data
      */
-    public static function fromArray(array $itemIds): self
+    public static function fromArray(array $data): self
     {
-        return new self($itemIds);
+        return new self(array_map(Item::fromArray(...), $data));
     }
 
-    public function add(string $itemId): self
+    public function add(Item $item): self
     {
-        if (\count($this->itemIds) >= self::CAPACITY) {
+        if (\count($this->items) >= self::CAPACITY) {
             throw BackpackFull::withCapacity(self::CAPACITY);
         }
 
-        return new self([...$this->itemIds, $itemId]);
+        return new self([...$this->items, $item]);
     }
 
-    public function remove(string $itemId): self
+    public function item(string $itemId): Item
     {
-        $index = array_search($itemId, $this->itemIds, true);
-        if (false === $index) {
-            throw ItemNotInBackpack::withId($itemId);
+        foreach ($this->items as $item) {
+            if ($item->id === $itemId) {
+                return $item;
+            }
         }
-        $itemIds = $this->itemIds;
-        array_splice($itemIds, $index, 1);
 
-        return new self($itemIds);
+        throw ItemNotInBackpack::withId($itemId);
+    }
+
+    public function without(string $itemId): self
+    {
+        $this->item($itemId);
+
+        return new self(array_values(array_filter($this->items, static fn (Item $item): bool => $item->id !== $itemId)));
     }
 
     /**
-     * @return list<string>
+     * @return list<Item>
      */
-    public function itemIds(): array
+    public function items(): array
     {
-        return $this->itemIds;
+        return $this->items;
+    }
+
+    /**
+     * @return list<array{id: string, slot: string, tier: int, level: int}>
+     */
+    public function toArray(): array
+    {
+        return array_map(static fn (Item $item): array => $item->toArray(), $this->items);
     }
 }

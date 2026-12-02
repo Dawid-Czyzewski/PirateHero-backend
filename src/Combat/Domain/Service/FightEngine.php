@@ -10,7 +10,7 @@ use App\Combat\Domain\Model\FighterSide;
 use App\Combat\Domain\Model\FightLog;
 use App\Combat\Domain\Model\FightResult;
 use App\Combat\Domain\Model\Round;
-use App\Combat\Domain\Random\RandomIntProvider;
+use App\Shared\Domain\Random\RandomIntProvider;
 
 final readonly class FightEngine
 {

@@ -6,6 +6,7 @@ doctrine:
             character_id: App\Character\Infrastructure\Persistence\Doctrine\Type\CharacterIdType
             equipment: App\Character\Infrastructure\Persistence\Doctrine\Type\EquipmentType
             backpack: App\Character\Infrastructure\Persistence\Doctrine\Type\BackpackType
+            shop_offer: App\Character\Infrastructure\Persistence\Doctrine\Type\ShopOfferType
             duel_id: App\Combat\Infrastructure\Persistence\Doctrine\Type\DuelIdType
             combatant_id: App\Combat\Infrastructure\Persistence\Doctrine\Type\CombatantIdType
             email: App\Identity\Infrastructure\Persistence\Doctrine\Type\EmailType

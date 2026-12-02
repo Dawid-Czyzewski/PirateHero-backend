@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace App\Tests\Double\Combat;
+namespace App\Tests\Double\Shared;
 
-use App\Combat\Domain\Random\RandomIntProvider;
+use App\Shared\Domain\Random\RandomIntProvider;
 use Random\Engine\Mt19937;
 use Random\Randomizer;
 

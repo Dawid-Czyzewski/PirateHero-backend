@@ -11,9 +11,7 @@ use App\Character\Application\Command\EquipItem\EquipItemHandler;
 use App\Character\Application\Query\GetMyCharacter\GetMyCharacterHandler;
 use App\Character\Application\Query\GetMyCharacter\GetMyCharacterQuery;
 use App\Character\Domain\Exception\CharacterNotFound;
-use App\Character\Domain\Exception\ItemNotFound;
 use App\Character\Domain\Exception\ItemNotInBackpack;
-use App\Character\Domain\Exception\LevelTooLow;
 use App\Character\Presentation\Api\CharacterResource;
 use App\Character\Presentation\Api\ItemInput;
 use App\Shared\Application\Security\CurrentUser;
@@ -37,7 +35,7 @@ final readonly class EquipItemProcessor implements ProcessorInterface
 
         try {
             ($this->handler)(new EquipItemCommand($userId, $data->itemId()));
-        } catch (CharacterNotFound|ItemNotFound|ItemNotInBackpack|LevelTooLow $error) {
+        } catch (CharacterNotFound|ItemNotInBackpack $error) {
             throw ItemHttpErrors::of($error);
         }
 

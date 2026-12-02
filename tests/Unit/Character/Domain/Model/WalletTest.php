@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Unit\Character\Domain\Model;
 
+use App\Character\Domain\Exception\InsufficientGoldTeeth;
 use App\Character\Domain\Exception\InsufficientOnions;
 use App\Character\Domain\Exception\InvalidCharacterData;
 use App\Character\Domain\Model\Wallet;
@@ -86,6 +87,24 @@ final class WalletTest extends TestCase
 
         self::assertSame(0, $wallet->onions());
         self::assertSame(10, $wallet->goldTeeth());
+    }
+
+    public function testSpendingGoldTeethLowersOnlyTheGoldTeeth(): void
+    {
+        $wallet = Wallet::initial()->spendGoldTeeth(1);
+
+        self::assertSame(9, $wallet->goldTeeth());
+        self::assertSame(100, $wallet->onions());
+    }
+
+    public function testRefusesToSpendMoreGoldTeethThanItHas(): void
+    {
+        try {
+            Wallet::initial()->spendGoldTeeth(11);
+            self::fail('Expected InsufficientGoldTeeth');
+        } catch (InsufficientGoldTeeth $e) {
+            self::assertSame([11, 10], [$e->price, $e->available]);
+        }
     }
 
     public function testRefusesToSpendMoreOnionsThanItHas(): void

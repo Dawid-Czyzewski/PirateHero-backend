@@ -11,10 +11,10 @@ use App\Character\Domain\Exception\CharacterNotFound;
 use App\Character\Domain\Model\Appearance;
 use App\Character\Domain\Model\Character;
 use App\Character\Domain\Model\CharacterId;
-use App\Character\Domain\Model\ItemCatalog;
 use App\Shared\Domain\Model\UserId;
 use App\Tests\Double\Character\InMemoryCharacterRepository;
 use App\Tests\Double\Character\InMemoryPlayerNicks;
+use App\Tests\Double\Character\ScriptedShop;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Clock\MockClock;
 
@@ -58,9 +58,10 @@ final class GetMyCharacterHandlerTest extends TestCase
             new Appearance(face: 3, hair: 1, beard: 7, skin: 4, tattoo: 0),
             new \DateTimeImmutable('2026-11-19 12:00:00'),
         );
-        $character->buy(ItemCatalog::find('shoes-1'));
-        $character->equip(ItemCatalog::find('shoes-1'));
-        $character->buy(ItemCatalog::find('accessory-1'));
+        ScriptedShop::stock($character, new \DateTimeImmutable('2026-11-19 12:00:00'));
+        $character->buy(ScriptedShop::SHOES);
+        $character->equip(ScriptedShop::SHOES);
+        $character->buy(ScriptedShop::ACCESSORY);
         $characters = new InMemoryCharacterRepository();
         $characters->save($character);
 
@@ -71,9 +72,10 @@ final class GetMyCharacterHandlerTest extends TestCase
         self::assertSame(['strength' => 1, 'endurance' => 1, 'technique' => 2, 'charisma' => 1], $view->effectiveStats);
         self::assertSame('Stare tenisówki', $view->equipment['shoes']?->name);
         self::assertNull($view->equipment['gloves']);
-        self::assertSame(['accessory-1'], array_map(static fn (ItemView $item): string => $item->id, $view->backpack));
+        self::assertSame([ScriptedShop::ACCESSORY], array_map(static fn (ItemView $item): string => $item->id, $view->backpack));
         self::assertSame(['stat' => 'charisma', 'value' => 1], $view->backpack[0]->bonus);
-        self::assertSame(20, $view->wallet['onions']);
+        self::assertSame(70, $view->wallet['onions']);
+        self::assertSame(1, $view->backpack[0]->level);
     }
 
     public function testThrowsWhenUserHasNoCharacter(): void

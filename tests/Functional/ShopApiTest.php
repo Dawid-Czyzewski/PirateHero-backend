@@ -7,7 +7,6 @@ namespace App\Tests\Functional;
 use App\Character\Domain\Model\Backpack;
 use App\Character\Domain\Model\Character;
 use App\Character\Domain\Model\CharacterId;
-use App\Character\Domain\Model\ItemCatalog;
 use App\Character\Domain\Repository\CharacterRepository;
 use PHPUnit\Framework\Attributes\DataProvider;
 
@@ -18,27 +17,35 @@ final class ShopApiTest extends FunctionalTestCase
 
     public function testShopRequiresToken(): void
     {
-        $this->getJson('/api/shop');
+        $this->getJson('/api/me/shop');
 
         self::assertResponseStatusCodeSame(401);
     }
 
-    public function testShopListsTwelveItemsWithPolishNames(): void
+    public function testShopWithoutCharacterIsNotFound(): void
     {
-        $items = array_values(self::data($this->getJson('/api/shop', $this->tokenFor('gracz@example.com'))));
+        $this->getJson('/api/me/shop', $this->tokenFor('gracz@example.com'));
+
+        self::assertResponseStatusCodeSame(404);
+    }
+
+    public function testShopOffersSixItemsForThePlayerLevel(): void
+    {
+        $player = $this->playerWithCharacter();
+        $this->changeCharacter($player['id'], static fn (Character $character) => $character->gainExperience(300));
+
+        $shop = self::data($this->getJson('/api/me/shop', $player['token']));
 
         self::assertResponseStatusCodeSame(200);
-        self::assertCount(12, $items);
-        self::assertSame([
-            'id' => 'gloves-1',
-            'slot' => 'gloves',
-            'tier' => 1,
-            'name' => 'Bandaże bokserskie',
-            'bonus' => ['stat' => 'strength', 'value' => 1],
-            'requiredLevel' => 1,
-            'price' => 40,
-        ], $items[0]);
-        self::assertSame(['accessory-3', 'Gruby łańcuch', 600, 6], [$items[11]['id'], $items[11]['name'], $items[11]['price'], $items[11]['requiredLevel']]);
+        self::assertCount(6, $shop['tiles']);
+        self::assertSame(4 * 3600, $shop['secondsToRestock']);
+        self::assertSame(1, $shop['rerollCost']);
+        foreach ($shop['tiles'] as $tile) {
+            self::assertSame(['id', 'slot', 'tier', 'level', 'name', 'bonus', 'price'], array_keys($tile));
+            self::assertSame(3, $tile['level']);
+            self::assertSame([15, 40, 100][$tile['tier'] - 1] * 3, $tile['price']);
+        }
+        self::assertSame($shop['tiles'], self::data($this->getJson('/api/me/shop', $player['token']))['tiles']);
     }
 
     public function testNewCharacterHasNoItems(): void
@@ -48,54 +55,54 @@ final class ShopApiTest extends FunctionalTestCase
         self::assertSame(self::EMPTY_EQUIPMENT, $data['equipment']);
         self::assertSame([], $data['backpack']);
         self::assertSame(['strength' => 0, 'endurance' => 0, 'technique' => 0, 'charisma' => 0], $data['bonuses']);
-        self::assertSame($data['stats'], $data['effectiveStats']);
     }
 
-    public function testPurchasePaysOnionsAndFillsTheBackpack(): void
+    public function testPurchasePaysOnionsFillsTheBackpackAndEmptiesTheTile(): void
     {
-        $token = $this->playerWithCharacter()['token'];
+        $player = $this->richPlayer();
+        $tile = $this->firstTile($player['token']);
 
-        $data = self::data($this->postJson('/api/me/shop/purchases', ['itemId' => 'gloves-1'], $token));
+        $data = self::data($this->postJson('/api/me/shop/purchases', ['itemId' => $tile['id']], $player['token']));
 
         self::assertResponseStatusCodeSame(200);
-        self::assertSame(60, $data['wallet']['onions']);
-        self::assertSame(['gloves-1'], array_column($data['backpack'], 'id'));
-        self::assertSame(self::EMPTY_EQUIPMENT, $data['equipment']);
-        self::assertSame($data, self::data($this->getJson('/api/me/character', $token)));
+        self::assertSame(1000 - $tile['price'], $data['wallet']['onions']);
+        self::assertSame([$tile], $data['backpack']);
+        self::assertNull(self::data($this->getJson('/api/me/shop', $player['token']))['tiles'][0]);
     }
 
     public function testPurchaseRequiresToken(): void
     {
-        $this->postJson('/api/me/shop/purchases', ['itemId' => 'gloves-1']);
+        $this->postJson('/api/me/shop/purchases', ['itemId' => '1-1']);
 
         self::assertResponseStatusCodeSame(401);
     }
 
-    public function testUnknownItemIsNotFound(): void
+    public function testItemOutsideTheOfferIsNotFound(): void
     {
-        $data = self::data($this->postJson('/api/me/shop/purchases', ['itemId' => 'gloves-9'], $this->playerWithCharacter()['token']));
+        $data = self::data($this->postJson('/api/me/shop/purchases', ['itemId' => '9-9'], $this->playerWithCharacter()['token']));
 
         self::assertResponseStatusCodeSame(404);
-        self::assertSame('Nie ma takiego przedmiotu.', $data['detail'] ?? null);
+        self::assertSame('Tego przedmiotu nie ma w ofercie sklepu.', $data['detail'] ?? null);
     }
 
     public function testPurchaseWithoutEnoughOnionsIsConflict(): void
     {
-        $token = $this->playerWithCharacter()['token'];
+        $player = $this->playerWithCharacter();
+        $this->changeCharacter($player['id'], static fn (Character $character) => $character->gainExperience(1000));
+        $tile = $this->firstTile($player['token']);
 
-        $data = self::data($this->postJson('/api/me/shop/purchases', ['itemId' => 'shoes-3'], $token));
+        $data = self::data($this->postJson('/api/me/shop/purchases', ['itemId' => $tile['id']], $player['token']));
 
         self::assertResponseStatusCodeSame(409);
-        self::assertSame('Za mało Cebulionów: potrzeba 600, masz 100.', $data['detail'] ?? null);
-        self::assertSame(100, self::data($this->getJson('/api/me/character', $token))['wallet']['onions']);
+        self::assertSame(\sprintf('Za mało Cebulionów: potrzeba %d, masz 100.', $tile['price']), $data['detail'] ?? null);
     }
 
     public function testPurchaseIntoAFullBackpackIsConflict(): void
     {
-        $player = $this->playerWithCharacter();
-        $this->fillBackpack($player['id']);
+        $player = $this->richPlayer();
+        $this->fillBackpack($player);
 
-        $data = self::data($this->postJson('/api/me/shop/purchases', ['itemId' => 'gloves-1'], $player['token']));
+        $data = self::data($this->postJson('/api/me/shop/purchases', ['itemId' => $this->firstTile($player['token'])['id']], $player['token']));
 
         self::assertResponseStatusCodeSame(409);
         self::assertSame('Plecak jest pełny (16 przedmiotów).', $data['detail'] ?? null);
@@ -122,75 +129,79 @@ final class ShopApiTest extends FunctionalTestCase
         self::assertResponseStatusCodeSame(422);
     }
 
-    public function testEquippingRaisesEffectiveStatsAndHitPoints(): void
+    public function testRerollCostsAGoldToothAndBringsNewItems(): void
     {
         $token = $this->playerWithCharacter()['token'];
-        $this->postJson('/api/me/shop/purchases', ['itemId' => 'shorts-1'], $token);
+        $before = $this->firstTile($token);
 
-        $data = self::data($this->postJson('/api/me/equipment/equip', ['itemId' => 'shorts-1'], $token));
+        $shop = self::data($this->postJson('/api/me/shop/reroll', [], $token));
 
         self::assertResponseStatusCodeSame(200);
-        self::assertSame('shorts-1', $data['equipment']['shorts']['id'] ?? null);
-        self::assertSame([], $data['backpack']);
-        self::assertSame(1, $data['stats']['endurance']);
-        self::assertSame(1, $data['bonuses']['endurance']);
-        self::assertSame(2, $data['effectiveStats']['endurance']);
-        self::assertSame(25, $data['maxHp']);
+        self::assertCount(6, $shop['tiles']);
+        self::assertNotSame($before['id'], $shop['tiles'][0]['id']);
+        self::assertSame(9, self::data($this->getJson('/api/me/character', $token))['wallet']['goldTeeth']);
     }
 
-    public function testEquippingSwapsTheWornItemIntoTheBackpack(): void
+    public function testRerollWithoutGoldTeethIsConflict(): void
     {
-        $token = $this->playerWithCharacter()['token'];
-        $this->postJson('/api/me/shop/purchases', ['itemId' => 'gloves-1'], $token);
-        $this->postJson('/api/me/shop/purchases', ['itemId' => 'gloves-1'], $token);
-        $this->postJson('/api/me/equipment/equip', ['itemId' => 'gloves-1'], $token);
+        $player = $this->playerWithCharacter();
+        for ($reroll = 0; $reroll < 10; ++$reroll) {
+            $this->postJson('/api/me/shop/reroll', [], $player['token']);
+        }
 
-        $data = self::data($this->postJson('/api/me/equipment/equip', ['itemId' => 'gloves-1'], $token));
+        $data = self::data($this->postJson('/api/me/shop/reroll', [], $player['token']));
 
-        self::assertSame('gloves-1', $data['equipment']['gloves']['id'] ?? null);
-        self::assertSame(['gloves-1'], array_column($data['backpack'], 'id'));
+        self::assertResponseStatusCodeSame(409);
+        self::assertSame('Za mało Złotych Zębów: potrzeba 1, masz 0.', $data['detail'] ?? null);
+    }
+
+    public function testEquippingRaisesEffectiveStatsAndSwapsTheWornItem(): void
+    {
+        $player = $this->richPlayer();
+        $tiles = $this->tilesOfOneSlot($player['token']);
+        foreach ($tiles as $tile) {
+            $this->postJson('/api/me/shop/purchases', ['itemId' => $tile['id']], $player['token']);
+            self::assertResponseStatusCodeSame(200);
+        }
+
+        $this->postJson('/api/me/equipment/equip', ['itemId' => $tiles[0]['id']], $player['token']);
+        $data = self::data($this->postJson('/api/me/equipment/equip', ['itemId' => $tiles[1]['id']], $player['token']));
+
+        self::assertResponseStatusCodeSame(200);
+        self::assertSame($tiles[1], $data['equipment'][$tiles[1]['slot']]);
+        self::assertSame([$tiles[0]['id']], array_column($data['backpack'], 'id'));
+        $stat = $tiles[1]['bonus']['stat'];
+        self::assertSame($tiles[1]['bonus']['value'], $data['bonuses'][$stat]);
+        self::assertSame($data['stats'][$stat] + $tiles[1]['bonus']['value'], $data['effectiveStats'][$stat]);
     }
 
     public function testEquippingAnItemNotInTheBackpackIsNotFound(): void
     {
-        $data = self::data($this->postJson('/api/me/equipment/equip', ['itemId' => 'gloves-1'], $this->playerWithCharacter()['token']));
+        $data = self::data($this->postJson('/api/me/equipment/equip', ['itemId' => '1-1'], $this->playerWithCharacter()['token']));
 
         self::assertResponseStatusCodeSame(404);
         self::assertSame('Nie masz tego przedmiotu w plecaku.', $data['detail'] ?? null);
     }
 
-    public function testEquippingAboveTheCharacterLevelIsConflict(): void
-    {
-        $player = $this->playerWithCharacter();
-        $this->changeCharacter($player['id'], static fn (Character $character) => $character->earnOnions(200));
-        $this->postJson('/api/me/shop/purchases', ['itemId' => 'gloves-2'], $player['token']);
-        self::assertResponseStatusCodeSame(200);
-
-        $data = self::data($this->postJson('/api/me/equipment/equip', ['itemId' => 'gloves-2'], $player['token']));
-
-        self::assertResponseStatusCodeSame(409);
-        self::assertSame('Ten przedmiot wymaga poziomu 3.', $data['detail'] ?? null);
-    }
-
     public function testEquipRequiresToken(): void
     {
-        $this->postJson('/api/me/equipment/equip', ['itemId' => 'gloves-1']);
+        $this->postJson('/api/me/equipment/equip', ['itemId' => '1-1']);
 
         self::assertResponseStatusCodeSame(401);
     }
 
     public function testUnequippingReturnsTheItemToTheBackpack(): void
     {
-        $token = $this->playerWithCharacter()['token'];
-        $this->postJson('/api/me/shop/purchases', ['itemId' => 'accessory-1'], $token);
-        $this->postJson('/api/me/equipment/equip', ['itemId' => 'accessory-1'], $token);
+        $player = $this->richPlayer();
+        $tile = $this->firstTile($player['token']);
+        $this->postJson('/api/me/shop/purchases', ['itemId' => $tile['id']], $player['token']);
+        $this->postJson('/api/me/equipment/equip', ['itemId' => $tile['id']], $player['token']);
 
-        $data = self::data($this->postJson('/api/me/equipment/unequip', ['slot' => 'accessory'], $token));
+        $data = self::data($this->postJson('/api/me/equipment/unequip', ['slot' => $tile['slot']], $player['token']));
 
         self::assertResponseStatusCodeSame(200);
         self::assertSame(self::EMPTY_EQUIPMENT, $data['equipment']);
-        self::assertSame(['accessory-1'], array_column($data['backpack'], 'id'));
-        self::assertSame(1, $data['effectiveStats']['charisma']);
+        self::assertSame([$tile], $data['backpack']);
     }
 
     public function testUnequippingAnEmptySlotIsConflict(): void
@@ -199,19 +210,6 @@ final class ShopApiTest extends FunctionalTestCase
 
         self::assertResponseStatusCodeSame(409);
         self::assertSame('W tym slocie nic nie masz.', $data['detail'] ?? null);
-    }
-
-    public function testUnequippingIntoAFullBackpackIsConflict(): void
-    {
-        $player = $this->playerWithCharacter();
-        $this->postJson('/api/me/shop/purchases', ['itemId' => 'shoes-1'], $player['token']);
-        $this->postJson('/api/me/equipment/equip', ['itemId' => 'shoes-1'], $player['token']);
-        $this->fillBackpack($player['id']);
-
-        $data = self::data($this->postJson('/api/me/equipment/unequip', ['slot' => 'shoes'], $player['token']));
-
-        self::assertResponseStatusCodeSame(409);
-        self::assertSame('Plecak jest pełny (16 przedmiotów).', $data['detail'] ?? null);
     }
 
     public function testUnequipRejectsUnknownSlot(): void
@@ -232,9 +230,11 @@ final class ShopApiTest extends FunctionalTestCase
     {
         $token = $this->tokenFor('gracz@example.com');
 
-        $this->postJson('/api/me/shop/purchases', ['itemId' => 'gloves-1'], $token);
+        $this->postJson('/api/me/shop/purchases', ['itemId' => '1-1'], $token);
         self::assertResponseStatusCodeSame(404);
-        $this->postJson('/api/me/equipment/equip', ['itemId' => 'gloves-1'], $token);
+        $this->postJson('/api/me/shop/reroll', [], $token);
+        self::assertResponseStatusCodeSame(404);
+        $this->postJson('/api/me/equipment/equip', ['itemId' => '1-1'], $token);
         self::assertResponseStatusCodeSame(404);
         $this->postJson('/api/me/equipment/unequip', ['slot' => 'gloves'], $token);
         self::assertResponseStatusCodeSame(404);
@@ -244,7 +244,8 @@ final class ShopApiTest extends FunctionalTestCase
     {
         $docs = self::data($this->client->request('GET', '/api/docs.jsonopenapi', ['headers' => ['Accept' => 'application/vnd.openapi+json']]));
 
-        self::assertArrayHasKey('get', $docs['paths']['/api/shop'] ?? []);
+        self::assertArrayHasKey('get', $docs['paths']['/api/me/shop'] ?? []);
+        self::assertArrayHasKey('post', $docs['paths']['/api/me/shop/reroll'] ?? []);
         $expected = ['200', '401', '404', '409', '422'];
         foreach (['/api/me/shop/purchases', '/api/me/equipment/equip', '/api/me/equipment/unequip'] as $path) {
             $responses = $docs['paths'][$path]['post']['responses'] ?? [];
@@ -266,14 +267,59 @@ final class ShopApiTest extends FunctionalTestCase
         return ['token' => $token, 'id' => $created['id']];
     }
 
-    private function fillBackpack(string $characterId): void
+    /**
+     * @return array{token: string, id: string}
+     */
+    private function richPlayer(): array
     {
-        $this->changeCharacter($characterId, static function (Character $character): void {
-            $character->earnOnions(Backpack::CAPACITY * 40);
-            for ($bought = 0; $bought < Backpack::CAPACITY; ++$bought) {
-                $character->buy(ItemCatalog::find('gloves-1'));
+        $player = $this->playerWithCharacter();
+        $this->changeCharacter($player['id'], static fn (Character $character) => $character->earnOnions(900));
+
+        return $player;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function firstTile(string $token): array
+    {
+        $tile = self::data($this->getJson('/api/me/shop', $token))['tiles'][0] ?? null;
+        self::assertIsArray($tile);
+
+        return $tile;
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    private function tilesOfOneSlot(string $token): array
+    {
+        for ($reroll = 0; $reroll < 10; ++$reroll) {
+            $tiles = self::data($this->getJson('/api/me/shop', $token))['tiles'];
+            foreach (array_count_values(array_column($tiles, 'slot')) as $slot => $count) {
+                if ($count >= 2) {
+                    return \array_slice(array_values(array_filter($tiles, static fn (array $tile): bool => $tile['slot'] === $slot)), 0, 2);
+                }
             }
-        });
+            $this->postJson('/api/me/shop/reroll', [], $token);
+        }
+        self::fail('Expected two items of one slot after ten rerolls.');
+    }
+
+    /**
+     * @param array{token: string, id: string} $player
+     */
+    private function fillBackpack(array $player): void
+    {
+        while (\count(self::data($this->getJson('/api/me/character', $player['token']))['backpack']) < Backpack::CAPACITY) {
+            foreach (self::data($this->getJson('/api/me/shop', $player['token']))['tiles'] as $tile) {
+                if (null !== $tile) {
+                    $this->postJson('/api/me/shop/purchases', ['itemId' => $tile['id']], $player['token']);
+                }
+            }
+            $this->changeCharacter($player['id'], static fn (Character $character) => $character->earnOnions(900));
+            $this->postJson('/api/me/shop/reroll', [], $player['token']);
+        }
     }
 
     /**

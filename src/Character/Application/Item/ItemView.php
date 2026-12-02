@@ -15,9 +15,9 @@ final readonly class ItemView
         public string $id,
         public string $slot,
         public int $tier,
+        public int $level,
         public string $name,
         public array $bonus,
-        public int $requiredLevel,
         public int $price,
     ) {
     }
@@ -28,10 +28,15 @@ final readonly class ItemView
             $item->id,
             $item->slot->value,
             $item->tier,
+            $item->level,
             $item->name,
             ['stat' => $item->bonusStat->value, 'value' => $item->bonusValue],
-            $item->requiredLevel,
             $item->price,
         );
+    }
+
+    public static function fromNullableItem(?Item $item): ?self
+    {
+        return null === $item ? null : self::fromItem($item);
     }
 }

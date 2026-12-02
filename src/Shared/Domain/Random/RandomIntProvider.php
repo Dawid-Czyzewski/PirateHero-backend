@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Combat\Domain\Random;
+namespace App\Shared\Domain\Random;
 
 interface RandomIntProvider
 {

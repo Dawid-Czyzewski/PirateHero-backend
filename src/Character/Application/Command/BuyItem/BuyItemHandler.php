@@ -8,7 +8,6 @@ use App\Character\Domain\Exception\BackpackFull;
 use App\Character\Domain\Exception\CharacterNotFound;
 use App\Character\Domain\Exception\InsufficientOnions;
 use App\Character\Domain\Exception\ItemNotFound;
-use App\Character\Domain\Model\ItemCatalog;
 use App\Character\Domain\Repository\CharacterRepository;
 use App\Shared\Domain\Model\UserId;
 
@@ -29,7 +28,7 @@ final readonly class BuyItemHandler
         $userId = UserId::fromString($command->userId);
         $character = $this->characters->ofUserId($userId) ?? throw CharacterNotFound::forUser($userId);
 
-        $character->buy(ItemCatalog::find($command->itemId));
+        $character->buy($command->itemId);
         $this->characters->save($character);
     }
 }

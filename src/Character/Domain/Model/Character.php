@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace App\Character\Domain\Model;
 
-use App\Character\Domain\Exception\LevelTooLow;
 use App\Character\Domain\Exception\SlotEmpty;
 use App\Shared\Domain\Model\UserId;
+use App\Shared\Domain\Random\RandomIntProvider;
 
 class Character
 {
@@ -24,6 +24,7 @@ class Character
         private Appearance $appearance,
         private Equipment $equipment,
         private Backpack $backpack,
+        private ShopOffer $shopOffer,
     ) {
     }
 
@@ -41,6 +42,7 @@ class Character
             $appearance,
             Equipment::empty(),
             Backpack::empty(),
+            ShopOffer::none(),
         );
     }
 
@@ -139,23 +141,41 @@ class Character
         return $this->backpack;
     }
 
-    public function buy(Item $item): void
+    public function shopOffer(): ShopOffer
     {
-        $backpack = $this->backpack->add($item->id);
-        $this->wallet = $this->wallet->spendOnions($item->price);
-        $this->backpack = $backpack;
+        return $this->shopOffer;
     }
 
-    public function equip(Item $item): void
+    public function restockShopIfStale(\DateTimeImmutable $now, RandomIntProvider $random): void
     {
-        if ($this->level->value() < $item->requiredLevel) {
-            throw LevelTooLow::forItem($item->requiredLevel, $this->level->value());
+        if ($this->shopOffer->isStaleFor($this->level->value(), $now)) {
+            $this->shopOffer = $this->shopOffer->restocked($this->level->value(), $now, $random);
         }
-        $backpack = $this->backpack->remove($item->id);
+    }
+
+    public function rerollShop(\DateTimeImmutable $now, RandomIntProvider $random): void
+    {
+        $this->wallet = $this->wallet->spendGoldTeeth(ShopOffer::REROLL_GOLD_TEETH);
+        $this->shopOffer = $this->shopOffer->restocked($this->level->value(), $now, $random);
+    }
+
+    public function buy(string $itemId): void
+    {
+        $item = $this->shopOffer->item($itemId);
+        $backpack = $this->backpack->add($item);
+        $this->wallet = $this->wallet->spendOnions($item->price);
+        $this->backpack = $backpack;
+        $this->shopOffer = $this->shopOffer->without($itemId);
+    }
+
+    public function equip(string $itemId): void
+    {
+        $item = $this->backpack->item($itemId);
+        $backpack = $this->backpack->without($itemId);
         $worn = $this->equipment->itemIn($item->slot);
 
         $this->backpack = null === $worn ? $backpack : $backpack->add($worn);
-        $this->equipment = $this->equipment->with($item->slot, $item->id);
+        $this->equipment = $this->equipment->with($item->slot, $item);
     }
 
     public function unequip(Slot $slot): void
@@ -171,7 +191,7 @@ class Character
      */
     public function equippedItems(): array
     {
-        return array_map(ItemCatalog::find(...), $this->equipment->wornItemIds());
+        return $this->equipment->wornItems();
     }
 
     public function effectiveStats(): Stats

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Character\Domain\Model;
 
+use App\Character\Domain\Exception\InsufficientGoldTeeth;
 use App\Character\Domain\Exception\InsufficientOnions;
 use App\Character\Domain\Exception\InvalidCharacterData;
 
@@ -71,6 +72,16 @@ final readonly class Wallet
         }
 
         return new self($this->onions - $amount, $this->goldTeeth, $this->reach, $this->medals);
+    }
+
+    public function spendGoldTeeth(int $amount): self
+    {
+        self::assertNotNegative('goldTeeth', $amount);
+        if ($amount > $this->goldTeeth) {
+            throw InsufficientGoldTeeth::forPrice($amount, $this->goldTeeth);
+        }
+
+        return new self($this->onions, $this->goldTeeth - $amount, $this->reach, $this->medals);
     }
 
     public function changeMedals(int $amount): self

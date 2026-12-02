@@ -7,9 +7,9 @@ namespace App\Tests\Unit\Combat\Application;
 use App\Character\Domain\Model\Appearance;
 use App\Character\Domain\Model\Character;
 use App\Character\Domain\Model\CharacterId;
-use App\Character\Domain\Model\ItemCatalog;
 use App\Combat\Application\Combatant\Combatants;
 use App\Shared\Domain\Model\UserId;
+use App\Tests\Double\Character\ScriptedShop;
 use PHPUnit\Framework\TestCase;
 
 final class CombatantsTest extends TestCase
@@ -22,9 +22,10 @@ final class CombatantsTest extends TestCase
             new Appearance(0, 0, 0, 0, 0),
             new \DateTimeImmutable('2026-12-01 12:00:00'),
         );
-        foreach (['gloves-1', 'shorts-1'] as $itemId) {
-            $character->buy(ItemCatalog::find($itemId));
-            $character->equip(ItemCatalog::find($itemId));
+        ScriptedShop::stock($character, new \DateTimeImmutable('2026-12-01 12:00:00'));
+        foreach ([ScriptedShop::GLOVES, ScriptedShop::SHORTS] as $itemId) {
+            $character->buy($itemId);
+            $character->equip($itemId);
         }
 
         $fighter = Combatants::fighterOf($character, 'Cebulak');

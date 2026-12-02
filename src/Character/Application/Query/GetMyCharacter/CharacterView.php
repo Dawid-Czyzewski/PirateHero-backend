@@ -6,7 +6,6 @@ namespace App\Character\Application\Query\GetMyCharacter;
 
 use App\Character\Application\Item\ItemView;
 use App\Character\Domain\Model\Character;
-use App\Character\Domain\Model\ItemCatalog;
 use App\Character\Domain\Model\RegeneratingResource;
 use App\Character\Domain\Model\Slot;
 use App\Character\Domain\Model\Stat;
@@ -85,7 +84,7 @@ final readonly class CharacterView
                 'tattoo' => $appearance->tattoo(),
             ],
             self::equipmentOf($character),
-            array_map(static fn (string $itemId): ItemView => ItemView::fromItem(ItemCatalog::find($itemId)), $character->backpack()->itemIds()),
+            array_map(ItemView::fromItem(...), $character->backpack()->items()),
         );
     }
 
@@ -109,8 +108,7 @@ final readonly class CharacterView
     {
         $equipment = [];
         foreach (Slot::cases() as $slot) {
-            $itemId = $character->equipment()->itemIn($slot);
-            $equipment[$slot->value] = null === $itemId ? null : ItemView::fromItem(ItemCatalog::find($itemId));
+            $equipment[$slot->value] = ItemView::fromNullableItem($character->equipment()->itemIn($slot));
         }
 
         return $equipment;

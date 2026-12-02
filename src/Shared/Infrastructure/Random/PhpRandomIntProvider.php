@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace App\Combat\Infrastructure\Random;
+namespace App\Shared\Infrastructure\Random;
 
-use App\Combat\Domain\Random\RandomIntProvider;
+use App\Shared\Domain\Random\RandomIntProvider;
 
 final readonly class PhpRandomIntProvider implements RandomIntProvider
 {
