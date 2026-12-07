@@ -16,15 +16,15 @@ final class ScriptedShop
     public const RARE_GLOVES = '1-5';
     public const MASTER_GLOVES = '1-6';
 
-    private const ROLLS = [0, 1, 1, 1, 2, 1, 3, 1, 0, 61, 0, 91];
+    private const ROLLS = [0, 1, 1, 1, 2, 1, 3, 1, 0, 61, 0, 91, 0, 1, 0, 1, 0, 1];
 
     public static function random(): SequenceRandomIntProvider
     {
         return new SequenceRandomIntProvider(...self::ROLLS);
     }
 
-    public static function stock(Character $character, \DateTimeImmutable $now): void
+    public static function stock(Character $character): void
     {
-        $character->restockShopIfStale($now, self::random());
+        $character->restockShopIfStale(self::random());
     }
 }

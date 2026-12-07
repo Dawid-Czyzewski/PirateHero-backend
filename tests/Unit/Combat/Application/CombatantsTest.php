@@ -22,7 +22,7 @@ final class CombatantsTest extends TestCase
             new Appearance(0, 0, 0, 0, 0),
             new \DateTimeImmutable('2026-12-01 12:00:00'),
         );
-        ScriptedShop::stock($character, new \DateTimeImmutable('2026-12-01 12:00:00'));
+        ScriptedShop::stock($character);
         foreach ([ScriptedShop::GLOVES, ScriptedShop::SHORTS] as $itemId) {
             $character->buy($itemId);
             $character->equip($itemId);

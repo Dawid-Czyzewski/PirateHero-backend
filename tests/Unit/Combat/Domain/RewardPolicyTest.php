@@ -40,8 +40,8 @@ final class RewardPolicyTest extends TestCase
     {
         return new RewardPolicy()->forDuel(
             new FightResult($winner, true, new FightLog([])),
-            new Fighter('Atakujący', $attackerLevel, 1, 1, 1, 1),
-            new Fighter('Obrońca', $defenderLevel, 1, 1, 1, 1),
+            new Fighter('Attacker', $attackerLevel, 1, 1, 1, 1),
+            new Fighter('Defender', $defenderLevel, 1, 1, 1, 1),
         );
     }
 }

@@ -16,12 +16,12 @@ final class GetUserHandlerTest extends TestCase
     public function testReturnsViewWithoutPassword(): void
     {
         $users = new InMemoryUserRepository();
-        $users->save(UserMother::create('gracz@example.com', 'Cebulak'));
+        $users->save(UserMother::create('player@example.com', 'Cebulak'));
 
         $view = (new GetUserHandler($users))(new GetUserQuery(UserMother::ID));
 
         self::assertSame(UserMother::ID, $view->id);
-        self::assertSame('gracz@example.com', $view->email);
+        self::assertSame('player@example.com', $view->email);
         self::assertSame('Cebulak', $view->nick);
         self::assertSame(['ROLE_USER'], $view->roles);
         self::assertObjectNotHasProperty('password', $view);

@@ -19,7 +19,7 @@ use App\Character\Presentation\Api\State\ShopOfferProvider;
     operations: [
         new Get(
             uriTemplate: '/me/shop',
-            description: 'Returns the six shop tiles generated for the level of the authenticated player; the offer restocks after a level-up and every 4 hours.',
+            description: 'Returns the nine shop tiles generated for the level of the authenticated player; the offer stays until the player rerolls it (free once every 24 hours, otherwise one gold tooth) and is restocked for a new level after a level-up.',
             openapi: new OpenApiOperation(responses: [
                 '401' => new OpenApiResponse('Missing or invalid JWT.'),
                 '404' => new OpenApiResponse('Character not found.'),
@@ -30,7 +30,7 @@ use App\Character\Presentation\Api\State\ShopOfferProvider;
         new Post(
             uriTemplate: '/me/shop/reroll',
             status: 200,
-            description: 'Restocks the shop for one gold tooth and returns the new offer.',
+            description: 'Restocks the shop for free once every 24 hours, otherwise for one gold tooth, and returns the new offer.',
             openapi: new OpenApiOperation(responses: [
                 '401' => new OpenApiResponse('Missing or invalid JWT.'),
                 '404' => new OpenApiResponse('Character not found.'),
@@ -50,13 +50,13 @@ final class ShopOfferResource
      */
     public function __construct(
         public array $tiles,
-        public int $secondsToRestock,
+        public int $freeRerollInSeconds,
         public int $rerollCost,
     ) {
     }
 
     public static function fromView(ShopOfferView $view): self
     {
-        return new self(array_map(ItemOutput::fromNullableView(...), $view->tiles), $view->secondsToRestock, $view->rerollCost);
+        return new self(array_map(ItemOutput::fromNullableView(...), $view->tiles), $view->freeRerollInSeconds, $view->rerollCost);
     }
 }

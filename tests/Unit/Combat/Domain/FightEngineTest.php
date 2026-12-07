@@ -30,7 +30,7 @@ final class FightEngineTest extends TestCase
     #[DataProvider('knownRolls')]
     public function testDamageIsBasePlusMinusTwentyPercent(int $roll, int $baseDamage, int $expected): void
     {
-        $attacker = 13 === $baseDamage ? new Fighter('Pała', 4, 5, 3, 3, 2) : self::fresh('Gracz');
+        $attacker = 13 === $baseDamage ? new Fighter('Brute', 4, 5, 3, 3, 2) : self::fresh('Player');
 
         self::assertSame($expected, self::engine($roll)->damage($attacker));
     }
@@ -39,14 +39,14 @@ final class FightEngineTest extends TestCase
     {
         $this->expectException(\LogicException::class);
 
-        self::engine(CombatBalance::DAMAGE_VARIANCE_PERCENT + 1)->damage(self::fresh('Gracz'));
+        self::engine(CombatBalance::DAMAGE_VARIANCE_PERCENT + 1)->damage(self::fresh('Player'));
     }
 
     public function testHigherTechniqueStrikesFirst(): void
     {
         $defender = new Fighter('Cichy', 1, 1, 1, 2, 1);
 
-        $rounds = self::engine(0)->fight(self::fresh('Gracz'), $defender)->log->rounds();
+        $rounds = self::engine(0)->fight(self::fresh('Player'), $defender)->log->rounds();
 
         self::assertSame(FighterSide::Defender, $rounds[0]->striker);
         self::assertSame(FighterSide::Attacker, $rounds[1]->striker);
@@ -54,14 +54,14 @@ final class FightEngineTest extends TestCase
 
     public function testAttackerStrikesFirstOnEqualTechnique(): void
     {
-        $rounds = self::engine(0)->fight(self::fresh('Gracz'), self::fresh('Kosa'))->log->rounds();
+        $rounds = self::engine(0)->fight(self::fresh('Player'), self::fresh('Rival'))->log->rounds();
 
         self::assertSame(FighterSide::Attacker, $rounds[0]->striker);
     }
 
     public function testKnocksOutAndLogsEveryBlow(): void
     {
-        $result = self::engine(0)->fight(self::fresh('Gracz'), self::fresh('Kosa'));
+        $result = self::engine(0)->fight(self::fresh('Player'), self::fresh('Rival'));
         $last = $result->log->rounds()[$result->log->count() - 1];
 
         self::assertSame(FighterSide::Attacker, $result->winner);
@@ -80,7 +80,7 @@ final class FightEngineTest extends TestCase
 
     public function testDefenderCanKnockOutTheAttacker(): void
     {
-        $result = self::engine(0)->fight(self::fresh('Gracz'), new Fighter('Pała', 1, 5, 1, 1, 1));
+        $result = self::engine(0)->fight(self::fresh('Player'), new Fighter('Brute', 1, 5, 1, 1, 1));
 
         self::assertSame(FighterSide::Defender, $result->winner);
         self::assertTrue($result->knockout);
@@ -89,7 +89,7 @@ final class FightEngineTest extends TestCase
 
     public function testStopsAfterTwentyRounds(): void
     {
-        $tank = new Fighter('Ściana', 1, 1, 50, 1, 1);
+        $tank = new Fighter('Wall', 1, 1, 50, 1, 1);
 
         $result = self::engine(0)->fight($tank, $tank);
 
@@ -99,7 +99,7 @@ final class FightEngineTest extends TestCase
 
     public function testDecidesOnRemainingHpPercentageNotAbsoluteHp(): void
     {
-        $attacker = new Fighter('Gracz', 1, 3, 5, 1, 1);
+        $attacker = new Fighter('Player', 1, 3, 5, 1, 1);
         $defender = new Fighter('Kloc', 1, 1, 10, 1, 1);
 
         $result = self::engine(0)->fight($attacker, $defender);
@@ -112,14 +112,14 @@ final class FightEngineTest extends TestCase
 
     public function testAttackerWinsAnEvenDecision(): void
     {
-        $tank = new Fighter('Ściana', 1, 1, 50, 1, 1);
+        $tank = new Fighter('Wall', 1, 1, 50, 1, 1);
 
         self::assertSame(FighterSide::Attacker, self::engine(0)->fight($tank, $tank)->winner);
     }
 
     public function testResultIsReadyForTheFrontend(): void
     {
-        $data = self::engine(0)->fight(self::fresh('Gracz'), self::fresh('Kosa'))->toArray();
+        $data = self::engine(0)->fight(self::fresh('Player'), self::fresh('Rival'))->toArray();
 
         self::assertSame('attacker', $data['winner']);
         self::assertTrue($data['knockout']);

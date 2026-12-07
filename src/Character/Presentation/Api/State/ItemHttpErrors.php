@@ -11,9 +11,11 @@ use App\Character\Domain\Exception\InsufficientOnions;
 use App\Character\Domain\Exception\ItemNotFound;
 use App\Character\Domain\Exception\ItemNotInBackpack;
 use App\Character\Domain\Exception\SlotEmpty;
+use App\Character\Domain\Exception\SlotMismatch;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
+use Symfony\Component\HttpKernel\Exception\UnprocessableEntityHttpException;
 
 final class ItemHttpErrors
 {
@@ -21,7 +23,7 @@ final class ItemHttpErrors
     {
     }
 
-    public static function of(CharacterNotFound|ItemNotFound|ItemNotInBackpack|InsufficientOnions|InsufficientGoldTeeth|BackpackFull|SlotEmpty $error): HttpException
+    public static function of(CharacterNotFound|ItemNotFound|ItemNotInBackpack|InsufficientOnions|InsufficientGoldTeeth|BackpackFull|SlotEmpty|SlotMismatch $error): HttpException
     {
         return match (true) {
             $error instanceof CharacterNotFound => new NotFoundHttpException('Character not found.'),
@@ -31,6 +33,7 @@ final class ItemHttpErrors
             $error instanceof BackpackFull => new ConflictHttpException(\sprintf('Plecak jest pełny (%d przedmiotów).', $error->capacity)),
             $error instanceof InsufficientGoldTeeth => new ConflictHttpException(\sprintf('Za mało Złotych Zębów: potrzeba %d, masz %d.', $error->price, $error->available)),
             $error instanceof SlotEmpty => new ConflictHttpException('W tym slocie nic nie masz.'),
+            $error instanceof SlotMismatch => new UnprocessableEntityHttpException('Ten przedmiot nie pasuje do tego slotu.'),
         };
     }
 }

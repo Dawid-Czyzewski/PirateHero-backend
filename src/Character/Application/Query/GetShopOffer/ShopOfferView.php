@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Character\Application\Query\GetShopOffer;
 
 use App\Character\Application\Item\ItemView;
+use App\Character\Domain\Model\InventoryBalance;
 use App\Character\Domain\Model\ShopOffer;
 
 final readonly class ShopOfferView
@@ -14,7 +15,7 @@ final readonly class ShopOfferView
      */
     public function __construct(
         public array $tiles,
-        public int $secondsToRestock,
+        public int $freeRerollInSeconds,
         public int $rerollCost,
     ) {
     }
@@ -23,8 +24,8 @@ final readonly class ShopOfferView
     {
         return new self(
             array_map(ItemView::fromNullableItem(...), $offer->tiles()),
-            $offer->secondsToRestock($now),
-            ShopOffer::REROLL_GOLD_TEETH,
+            $offer->freeRerollInSeconds($now),
+            InventoryBalance::REROLL_GOLD_TEETH,
         );
     }
 }

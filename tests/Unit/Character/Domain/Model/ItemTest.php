@@ -32,6 +32,7 @@ final class ItemTest extends TestCase
 
         self::assertSame($bonus, $item->bonusValue);
         self::assertSame($price, $item->price);
+        self::assertSame(max(1, intdiv($price, 4)), $item->sellPrice);
     }
 
     public function testSlotDecidesTheStatAndTierDecidesTheName(): void

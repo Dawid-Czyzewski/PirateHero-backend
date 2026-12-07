@@ -15,4 +15,9 @@ final class ItemNotInBackpack extends \DomainException
     {
         return new self($itemId, \sprintf('Item %s is not in the backpack.', $itemId));
     }
+
+    public static function atIndex(int $index): self
+    {
+        return new self((string) $index, \sprintf('Backpack place %d is empty.', $index));
+    }
 }

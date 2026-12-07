@@ -41,7 +41,7 @@ final class TrainStatProcessorTest extends TestCase
 
         $resource = $this->processor(self::USER_ID)->process(self::input('endurance'), new Post());
 
-        self::assertSame(2, $resource->stats->endurance);
+        self::assertSame(2, $resource->stats->endurance->base);
         self::assertSame(25, $resource->maxHp);
         self::assertSame(90, $resource->stamina->current);
         self::assertSame(180, $resource->stamina->nextPointInSeconds);

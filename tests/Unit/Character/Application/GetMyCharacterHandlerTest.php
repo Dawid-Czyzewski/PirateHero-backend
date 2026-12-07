@@ -40,14 +40,12 @@ final class GetMyCharacterHandlerTest extends TestCase
         self::assertSame(1, $view->level);
         self::assertSame(15, $view->maxHp);
         self::assertSame(['current' => 0, 'required' => 100], $view->experience);
-        self::assertSame(['strength' => 1, 'endurance' => 1, 'technique' => 1, 'charisma' => 1], $view->stats);
+        self::assertSame(['strength' => ['base' => 1, 'items' => 0, 'total' => 1], 'endurance' => ['base' => 1, 'items' => 0, 'total' => 1], 'technique' => ['base' => 1, 'items' => 0, 'total' => 1], 'charisma' => ['base' => 1, 'items' => 0, 'total' => 1]], $view->stats);
         self::assertSame(['current' => 100, 'max' => 100, 'nextPointInSeconds' => null], $view->stamina);
         self::assertSame(['onions' => 100, 'goldTeeth' => 10, 'reach' => 0, 'medals' => 0], $view->wallet);
         self::assertSame(['face' => 3, 'hair' => 1, 'beard' => 7, 'skin' => 4, 'tattoo' => 0], $view->appearance);
         self::assertSame(['gloves' => null, 'shorts' => null, 'shoes' => null, 'accessory' => null], $view->equipment);
         self::assertSame([], $view->backpack);
-        self::assertSame(['strength' => 0, 'endurance' => 0, 'technique' => 0, 'charisma' => 0], $view->bonuses);
-        self::assertSame($view->stats, $view->effectiveStats);
     }
 
     public function testShowsWornItemsBonusesAndTheBackpack(): void
@@ -58,7 +56,7 @@ final class GetMyCharacterHandlerTest extends TestCase
             new Appearance(face: 3, hair: 1, beard: 7, skin: 4, tattoo: 0),
             new \DateTimeImmutable('2026-11-19 12:00:00'),
         );
-        ScriptedShop::stock($character, new \DateTimeImmutable('2026-11-19 12:00:00'));
+        ScriptedShop::stock($character);
         $character->buy(ScriptedShop::SHOES);
         $character->equip(ScriptedShop::SHOES);
         $character->buy(ScriptedShop::ACCESSORY);
@@ -67,15 +65,14 @@ final class GetMyCharacterHandlerTest extends TestCase
 
         $view = (new GetMyCharacterHandler($characters, self::nicks(), new MockClock(new \DateTimeImmutable('2026-11-19 12:00:00'))))(new GetMyCharacterQuery(self::USER_ID));
 
-        self::assertSame(['strength' => 1, 'endurance' => 1, 'technique' => 1, 'charisma' => 1], $view->stats);
-        self::assertSame(['strength' => 0, 'endurance' => 0, 'technique' => 1, 'charisma' => 0], $view->bonuses);
-        self::assertSame(['strength' => 1, 'endurance' => 1, 'technique' => 2, 'charisma' => 1], $view->effectiveStats);
+        self::assertSame(['strength' => ['base' => 1, 'items' => 0, 'total' => 1], 'endurance' => ['base' => 1, 'items' => 0, 'total' => 1], 'technique' => ['base' => 1, 'items' => 1, 'total' => 2], 'charisma' => ['base' => 1, 'items' => 0, 'total' => 1]], $view->stats);
         self::assertSame('Stare tenisówki', $view->equipment['shoes']?->name);
         self::assertNull($view->equipment['gloves']);
         self::assertSame([ScriptedShop::ACCESSORY], array_map(static fn (ItemView $item): string => $item->id, $view->backpack));
         self::assertSame(['stat' => 'charisma', 'value' => 1], $view->backpack[0]->bonus);
         self::assertSame(70, $view->wallet['onions']);
         self::assertSame(1, $view->backpack[0]->level);
+        self::assertSame(3, $view->backpack[0]->sellPrice);
     }
 
     public function testThrowsWhenUserHasNoCharacter(): void

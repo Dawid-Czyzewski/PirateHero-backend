@@ -20,17 +20,17 @@ final class SecurityUserProviderTest extends TestCase
     protected function setUp(): void
     {
         $this->users = new InMemoryUserRepository();
-        $this->users->save(UserMother::create('gracz@example.com', 'Cebulak'));
+        $this->users->save(UserMother::create('player@example.com', 'Cebulak'));
         $this->provider = new SecurityUserProvider($this->users);
     }
 
     public function testLoadsSecurityUserByEmail(): void
     {
-        $user = $this->provider->loadUserByIdentifier('Gracz@Example.com');
+        $user = $this->provider->loadUserByIdentifier('Player@Example.com');
 
         self::assertSame(UserMother::ID, $user->getId());
-        self::assertSame('gracz@example.com', $user->getUserIdentifier());
-        self::assertSame('hashed:tajnehaslo', $user->getPassword());
+        self::assertSame('player@example.com', $user->getUserIdentifier());
+        self::assertSame('hashed:secretpass', $user->getPassword());
         self::assertSame(['ROLE_USER'], $user->getRoles());
     }
 
@@ -53,7 +53,7 @@ final class SecurityUserProviderTest extends TestCase
 
     public function testUpgradePasswordStoresNewHashInDomainUser(): void
     {
-        $this->provider->upgradePassword($this->provider->loadUserByIdentifier('gracz@example.com'), 'new-hash');
+        $this->provider->upgradePassword($this->provider->loadUserByIdentifier('player@example.com'), 'new-hash');
 
         self::assertSame('new-hash', $this->users->ofId(UserMother::create()->id())?->password()->toString());
     }

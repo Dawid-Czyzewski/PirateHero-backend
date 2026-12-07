@@ -16,23 +16,23 @@ final class RegisterTest extends FunctionalTestCase
     public function testRegistersUserWithoutExposingPassword(): void
     {
         $data = self::data($this->postJson('/api/auth/register', [
-            'email' => 'Gracz@Example.com',
+            'email' => 'Player@Example.com',
             'nick' => 'Cebulak',
-            'password' => 'tajnehaslo',
+            'password' => 'secretpass',
         ]));
 
         self::assertResponseStatusCodeSame(201);
-        self::assertSame('gracz@example.com', $data['email']);
+        self::assertSame('player@example.com', $data['email']);
         self::assertSame('Cebulak', $data['nick']);
         self::assertSame(['ROLE_USER'], $data['roles']);
         self::assertArrayHasKey('id', $data);
         self::assertArrayHasKey('createdAt', $data);
         self::assertArrayNotHasKey('password', $data);
 
-        $user = static::getContainer()->get(UserRepository::class)->ofEmail(new Email('gracz@example.com'));
+        $user = static::getContainer()->get(UserRepository::class)->ofEmail(new Email('player@example.com'));
         self::assertInstanceOf(User::class, $user);
         self::assertSame($data['id'], $user->id()->toString());
-        self::assertTrue(password_verify('tajnehaslo', $user->password()->toString()));
+        self::assertTrue(password_verify('secretpass', $user->password()->toString()));
     }
 
     /**
@@ -40,9 +40,9 @@ final class RegisterTest extends FunctionalTestCase
      */
     public static function invalidPayloads(): iterable
     {
-        yield 'invalid email' => [['email' => 'not-an-email', 'nick' => 'Cebulak', 'password' => 'tajnehaslo'], 'email'];
-        yield 'nick too short' => [['email' => 'a@example.com', 'nick' => 'ab', 'password' => 'tajnehaslo'], 'nick'];
-        yield 'nick too long' => [['email' => 'a@example.com', 'nick' => str_repeat('a', 17), 'password' => 'tajnehaslo'], 'nick'];
+        yield 'invalid email' => [['email' => 'not-an-email', 'nick' => 'Cebulak', 'password' => 'secretpass'], 'email'];
+        yield 'nick too short' => [['email' => 'a@example.com', 'nick' => 'ab', 'password' => 'secretpass'], 'nick'];
+        yield 'nick too long' => [['email' => 'a@example.com', 'nick' => str_repeat('a', 17), 'password' => 'secretpass'], 'nick'];
         yield 'password too short' => [['email' => 'a@example.com', 'nick' => 'Cebulak', 'password' => 'krotkie'], 'password'];
     }
 
@@ -62,7 +62,7 @@ final class RegisterTest extends FunctionalTestCase
     {
         UserFactory::createOne(['email' => 'zajety@example.com', 'nick' => 'Zajety']);
 
-        $response = $this->postJson('/api/auth/register', ['email' => 'zajety@example.com', 'nick' => 'Zajety', 'password' => 'tajnehaslo']);
+        $response = $this->postJson('/api/auth/register', ['email' => 'zajety@example.com', 'nick' => 'Zajety', 'password' => 'secretpass']);
 
         self::assertResponseStatusCodeSame(422);
         $fields = self::violatedFields($response);
@@ -73,11 +73,11 @@ final class RegisterTest extends FunctionalTestCase
     public function testRegistrationIsRateLimited(): void
     {
         for ($i = 1; $i <= 5; ++$i) {
-            $this->postJson('/api/auth/register', ['email' => "gracz{$i}@example.com", 'nick' => "Gracz{$i}", 'password' => 'tajnehaslo']);
+            $this->postJson('/api/auth/register', ['email' => "player{$i}@example.com", 'nick' => "Player{$i}", 'password' => 'secretpass']);
             self::assertResponseStatusCodeSame(201);
         }
 
-        $data = self::data($this->postJson('/api/auth/register', ['email' => 'gracz6@example.com', 'nick' => 'Gracz6', 'password' => 'tajnehaslo']));
+        $data = self::data($this->postJson('/api/auth/register', ['email' => 'player6@example.com', 'nick' => 'Player6', 'password' => 'secretpass']));
         self::assertResponseStatusCodeSame(429);
         self::assertSame('Too many registration attempts. Please try again later.', $data['detail'] ?? null);
     }
@@ -98,7 +98,7 @@ final class RegisterTest extends FunctionalTestCase
     {
         UserFactory::createOne(['email' => 'zajety@example.com', 'nick' => 'Zajety']);
 
-        $response = $this->postJson('/api/auth/register', ['email' => 'zajety@example.com', 'nick' => 'Zajety', 'password' => 'tajnehaslo']);
+        $response = $this->postJson('/api/auth/register', ['email' => 'zajety@example.com', 'nick' => 'Zajety', 'password' => 'secretpass']);
 
         self::assertSame([
             'email' => 'This email is already taken.',

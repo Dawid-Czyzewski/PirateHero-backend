@@ -14,16 +14,14 @@ use App\Character\Domain\Model\Stats;
 final readonly class CharacterView
 {
     /**
-     * @param array{current: int, required: int}                                  $experience
-     * @param array{current: int, max: int, nextPointInSeconds: int|null}         $stamina
-     * @param array{current: int, max: int, nextPointInSeconds: int|null}         $fightPoints
-     * @param array{strength: int, endurance: int, technique: int, charisma: int} $stats
-     * @param array{strength: int, endurance: int, technique: int, charisma: int} $bonuses
-     * @param array{strength: int, endurance: int, technique: int, charisma: int} $effectiveStats
-     * @param array{onions: int, goldTeeth: int, reach: int, medals: int}         $wallet
-     * @param array{face: int, hair: int, beard: int, skin: int, tattoo: int}     $appearance
-     * @param array<string, ItemView|null>                                        $equipment
-     * @param list<ItemView>                                                      $backpack
+     * @param array{current: int, required: int}                                                                                                                                                                                      $experience
+     * @param array{current: int, max: int, nextPointInSeconds: int|null}                                                                                                                                                             $stamina
+     * @param array{current: int, max: int, nextPointInSeconds: int|null}                                                                                                                                                             $fightPoints
+     * @param array{strength: array{base: int, items: int, total: int}, endurance: array{base: int, items: int, total: int}, technique: array{base: int, items: int, total: int}, charisma: array{base: int, items: int, total: int}} $stats
+     * @param array{onions: int, goldTeeth: int, reach: int, medals: int}                                                                                                                                                             $wallet
+     * @param array{face: int, hair: int, beard: int, skin: int, tattoo: int}                                                                                                                                                         $appearance
+     * @param array<string, ItemView|null>                                                                                                                                                                                            $equipment
+     * @param list<ItemView>                                                                                                                                                                                                          $backpack
      */
     public function __construct(
         public string $id,
@@ -34,8 +32,6 @@ final readonly class CharacterView
         public array $stamina,
         public array $fightPoints,
         public array $stats,
-        public array $bonuses,
-        public array $effectiveStats,
         public array $wallet,
         public array $appearance,
         public array $equipment,
@@ -46,8 +42,6 @@ final readonly class CharacterView
     public static function fromCharacter(Character $character, string $nick, \DateTimeImmutable $now): self
     {
         $level = $character->level();
-        $stats = self::statsOf($character->stats());
-        $effectiveStats = self::statsOf($character->effectiveStats());
         $wallet = $character->wallet();
         $appearance = $character->appearance();
 
@@ -62,14 +56,7 @@ final readonly class CharacterView
             ],
             self::poolOf($character->stamina(), $now),
             self::poolOf($character->fightPoints(), $now),
-            $stats,
-            [
-                'strength' => $effectiveStats['strength'] - $stats['strength'],
-                'endurance' => $effectiveStats['endurance'] - $stats['endurance'],
-                'technique' => $effectiveStats['technique'] - $stats['technique'],
-                'charisma' => $effectiveStats['charisma'] - $stats['charisma'],
-            ],
-            $effectiveStats,
+            self::statsOf($character->stats(), $character->effectiveStats()),
             [
                 'onions' => $wallet->onions(),
                 'goldTeeth' => $wallet->goldTeeth(),
@@ -89,16 +76,24 @@ final readonly class CharacterView
     }
 
     /**
-     * @return array{strength: int, endurance: int, technique: int, charisma: int}
+     * @return array{strength: array{base: int, items: int, total: int}, endurance: array{base: int, items: int, total: int}, technique: array{base: int, items: int, total: int}, charisma: array{base: int, items: int, total: int}}
      */
-    private static function statsOf(Stats $stats): array
+    private static function statsOf(Stats $base, Stats $total): array
     {
         return [
-            'strength' => $stats->of(Stat::Strength),
-            'endurance' => $stats->of(Stat::Endurance),
-            'technique' => $stats->of(Stat::Technique),
-            'charisma' => $stats->of(Stat::Charisma),
+            'strength' => self::statOf(Stat::Strength, $base, $total),
+            'endurance' => self::statOf(Stat::Endurance, $base, $total),
+            'technique' => self::statOf(Stat::Technique, $base, $total),
+            'charisma' => self::statOf(Stat::Charisma, $base, $total),
         ];
+    }
+
+    /**
+     * @return array{base: int, items: int, total: int}
+     */
+    private static function statOf(Stat $stat, Stats $base, Stats $total): array
+    {
+        return ['base' => $base->of($stat), 'items' => $total->of($stat) - $base->of($stat), 'total' => $total->of($stat)];
     }
 
     /**

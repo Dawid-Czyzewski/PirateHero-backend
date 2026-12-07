@@ -6,7 +6,7 @@ namespace App\Character\Presentation\Api;
 
 use Symfony\Component\Validator\Constraints as Assert;
 
-final class ItemInput
+class ItemInput
 {
     #[Assert\NotBlank]
     #[Assert\Type('string')]

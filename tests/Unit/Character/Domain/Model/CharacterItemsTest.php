@@ -10,11 +10,13 @@ use App\Character\Domain\Exception\InsufficientOnions;
 use App\Character\Domain\Exception\ItemNotFound;
 use App\Character\Domain\Exception\ItemNotInBackpack;
 use App\Character\Domain\Exception\SlotEmpty;
+use App\Character\Domain\Exception\SlotMismatch;
 use App\Character\Domain\Model\Appearance;
-use App\Character\Domain\Model\Backpack;
 use App\Character\Domain\Model\Character;
 use App\Character\Domain\Model\CharacterId;
+use App\Character\Domain\Model\InventoryBalance;
 use App\Character\Domain\Model\Item;
+use App\Character\Domain\Model\ItemSource;
 use App\Character\Domain\Model\Slot;
 use App\Character\Domain\Model\Stat;
 use App\Shared\Domain\Model\UserId;
@@ -24,7 +26,8 @@ use PHPUnit\Framework\TestCase;
 
 final class CharacterItemsTest extends TestCase
 {
-    private const NOW = '2026-12-02 12:00:00';
+    private const NOW = '2026-12-06 12:00:00';
+    private const COMMON_ITEMS = ['1-1', '1-2', '1-3', '1-4', '1-7', '1-8'];
 
     public function testStartsWithoutItemsAndWithAnEmptyShop(): void
     {
@@ -35,44 +38,53 @@ final class CharacterItemsTest extends TestCase
         self::assertSame([], $character->shopOffer()->tiles());
     }
 
-    public function testStocksTheShopForItsLevelOnlyWhenStale(): void
+    public function testKeepsTheOfferUntilItGoesStale(): void
     {
-        $character = self::character();
-        $character->gainExperience(100);
-
-        ScriptedShop::stock($character, self::now());
+        $character = self::stocked();
         $offer = $character->shopOffer();
-        $character->restockShopIfStale(self::now(), SequenceRandomIntProvider::always(1));
+
+        $character->restockShopIfStale(SequenceRandomIntProvider::always(1));
 
         self::assertSame($offer, $character->shopOffer());
-        self::assertSame(2, $character->shopOffer()->item(ScriptedShop::GLOVES)->level);
     }
 
-    public function testRestocksAfterALevelUp(): void
+    public function testRestocksForTheNewLevelAfterALevelUp(): void
     {
         $character = self::stocked();
         $character->gainExperience(100);
 
-        $character->restockShopIfStale(self::now(), ScriptedShop::random());
+        $character->restockShopIfStale(ScriptedShop::random());
 
-        self::assertSame('2-1', $character->shopOffer()->tiles()[0]?->id);
         self::assertSame(2, $character->shopOffer()->item('2-1')->level);
     }
 
-    public function testRerollingCostsAGoldToothAndBringsNewStock(): void
+    public function testTheFirstRerollIsFreeAndTheNextOneCostsAGoldTooth(): void
     {
         $character = self::stocked();
 
         $character->rerollShop(self::now(), ScriptedShop::random());
+        self::assertSame(10, $character->wallet()->goldTeeth());
+        self::assertSame(24 * 3600, $character->shopOffer()->freeRerollInSeconds(self::now()));
 
+        $character->rerollShop(self::now(), ScriptedShop::random());
         self::assertSame(9, $character->wallet()->goldTeeth());
-        self::assertSame('2-1', $character->shopOffer()->tiles()[0]?->id);
+        self::assertSame('3-1', $character->shopOffer()->tiles()[0]?->id);
     }
 
-    public function testRefusesARerollWithoutGoldTeeth(): void
+    public function testRerollIsFreeAgainAfterTwentyFourHours(): void
     {
         $character = self::stocked();
-        for ($reroll = 0; $reroll < 10; ++$reroll) {
+        $character->rerollShop(self::now(), ScriptedShop::random());
+
+        $character->rerollShop(self::now()->modify('+24 hours'), ScriptedShop::random());
+
+        self::assertSame(10, $character->wallet()->goldTeeth());
+    }
+
+    public function testRefusesAPaidRerollWithoutGoldTeeth(): void
+    {
+        $character = self::stocked();
+        for ($reroll = 0; $reroll <= 10; ++$reroll) {
             $character->rerollShop(self::now(), ScriptedShop::random());
         }
 
@@ -118,18 +130,106 @@ final class CharacterItemsTest extends TestCase
         self::assertSame(ScriptedShop::MASTER_GLOVES, $character->shopOffer()->tiles()[5]?->id);
     }
 
-    public function testRefusesAPurchaseIntoAFullBackpackWithoutTakingOnions(): void
+    public function testTheBackpackHoldsSixItems(): void
     {
         $character = self::withFullBackpack();
+
+        try {
+            $character->buy('1-9');
+            self::fail('Expected a full backpack.');
+        } catch (BackpackFull $e) {
+            self::assertSame(InventoryBalance::BACKPACK_CAPACITY, $e->capacity);
+        }
+
+        self::assertCount(6, $character->backpack()->items());
+        self::assertSame(10, $character->wallet()->onions());
+    }
+
+    public function testBuysStraightIntoAnEmptySlot(): void
+    {
+        $character = self::stocked();
+
+        $character->buy(ScriptedShop::GLOVES, Slot::Gloves);
+
+        self::assertSame(ScriptedShop::GLOVES, $character->equipment()->itemIn(Slot::Gloves)?->id);
+        self::assertSame([], $character->backpack()->items());
+        self::assertSame(2, $character->effectiveStats()->strength());
+    }
+
+    public function testBuyingIntoAnOccupiedSlotSendsTheWornItemToTheBackpack(): void
+    {
+        $character = self::wearing(ScriptedShop::GLOVES);
+
+        $character->buy(ScriptedShop::RARE_GLOVES, Slot::Gloves);
+
+        self::assertSame(ScriptedShop::RARE_GLOVES, $character->equipment()->itemIn(Slot::Gloves)?->id);
+        self::assertSame([ScriptedShop::GLOVES], self::ids($character->backpack()->items()));
+        self::assertSame(45, $character->wallet()->onions());
+    }
+
+    public function testRefusesToBuyIntoAnOccupiedSlotWhenTheBackpackIsFull(): void
+    {
+        $character = self::withFullBackpack();
+        $character->earnOnions(100);
+        $character->equip('1-7');
+        $character->buy('1-9');
         $onions = $character->wallet()->onions();
 
         try {
-            $character->buy('4-5');
+            $character->buy(ScriptedShop::RARE_GLOVES, Slot::Gloves);
             self::fail('Expected a full backpack.');
         } catch (BackpackFull) {
         }
 
+        self::assertSame('1-7', $character->equipment()->itemIn(Slot::Gloves)?->id);
         self::assertSame($onions, $character->wallet()->onions());
+        self::assertSame(ScriptedShop::RARE_GLOVES, $character->shopOffer()->tiles()[4]?->id);
+    }
+
+    public function testRefusesToBuyIntoASlotOfAnotherKind(): void
+    {
+        $this->expectException(SlotMismatch::class);
+
+        self::stocked()->buy(ScriptedShop::GLOVES, Slot::Shoes);
+    }
+
+    public function testSellsABackpackItemForAQuarterOfItsPrice(): void
+    {
+        $character = self::stocked();
+        $character->buy(ScriptedShop::RARE_GLOVES);
+        $character->buy(ScriptedShop::GLOVES);
+
+        $earned = $character->sell(ItemSource::backpack(0));
+
+        self::assertSame(10, $earned);
+        self::assertSame(45 + 10, $character->wallet()->onions());
+        self::assertSame([ScriptedShop::GLOVES], self::ids($character->backpack()->items()));
+    }
+
+    public function testSellsAWornItemAndDropsItsBonus(): void
+    {
+        $character = self::wearing(ScriptedShop::SHORTS);
+
+        $earned = $character->sell(ItemSource::slot(Slot::Shorts));
+
+        self::assertSame(3, $earned);
+        self::assertNull($character->equipment()->itemIn(Slot::Shorts));
+        self::assertSame(1, $character->effectiveStats()->endurance());
+        self::assertSame(15, $character->maxHp());
+    }
+
+    public function testRefusesToSellFromAnEmptyBackpackPlace(): void
+    {
+        $this->expectException(ItemNotInBackpack::class);
+
+        self::stocked()->sell(ItemSource::backpack(0));
+    }
+
+    public function testRefusesToSellFromAnEmptySlot(): void
+    {
+        $this->expectException(SlotEmpty::class);
+
+        self::stocked()->sell(ItemSource::slot(Slot::Shoes));
     }
 
     public function testEquippingSwapsTheWornItemBackIntoTheBackpack(): void
@@ -144,19 +244,6 @@ final class CharacterItemsTest extends TestCase
 
         self::assertSame(ScriptedShop::RARE_GLOVES, $character->equipment()->itemIn(Slot::Gloves)?->id);
         self::assertSame([ScriptedShop::SHOES, ScriptedShop::GLOVES], self::ids($character->backpack()->items()));
-    }
-
-    public function testEquipsAnItemOfAnyLevel(): void
-    {
-        $character = self::character();
-        $character->gainExperience(1000);
-        ScriptedShop::stock($character, self::now());
-        $character->earnOnions(1000);
-        $character->buy(ScriptedShop::MASTER_GLOVES);
-
-        $character->equip(ScriptedShop::MASTER_GLOVES);
-
-        self::assertSame(5, $character->equipment()->itemIn(Slot::Gloves)?->level);
     }
 
     public function testRefusesAnItemThatIsNotInTheBackpack(): void
@@ -187,7 +274,8 @@ final class CharacterItemsTest extends TestCase
     {
         $character = self::withFullBackpack();
         $character->equip(ScriptedShop::SHORTS);
-        $character->buy('4-5');
+        $character->earnOnions(15);
+        $character->buy('1-9');
 
         $this->expectException(BackpackFull::class);
 
@@ -220,13 +308,9 @@ final class CharacterItemsTest extends TestCase
 
     private static function withFullBackpack(): Character
     {
-        $character = self::character();
-        $character->earnOnions(1000);
-        for ($serial = 1; $serial <= Backpack::CAPACITY / 4; ++$serial) {
-            $character->rerollShop(self::now(), ScriptedShop::random());
-            foreach ([1, 2, 3, 4] as $tile) {
-                $character->buy(\sprintf('%d-%d', $serial, $tile));
-            }
+        $character = self::stocked();
+        foreach (self::COMMON_ITEMS as $itemId) {
+            $character->buy($itemId);
         }
 
         return $character;
@@ -235,7 +319,7 @@ final class CharacterItemsTest extends TestCase
     private static function stocked(): Character
     {
         $character = self::character();
-        ScriptedShop::stock($character, self::now());
+        ScriptedShop::stock($character);
 
         return $character;
     }

@@ -97,7 +97,7 @@ final class DuelHandlerTest extends TestCase
         $attacker = $this->character(self::ATTACKER_ID, self::ATTACKER_USER);
         $defender = $this->character(self::DEFENDER_ID, self::DEFENDER_USER);
         foreach ([[$attacker, ScriptedShop::GLOVES], [$defender, ScriptedShop::SHORTS]] as [$character, $itemId]) {
-            ScriptedShop::stock($character, $this->clock->now());
+            ScriptedShop::stock($character);
             $character->buy($itemId);
             $character->equip($itemId);
             $this->characters->save($character);

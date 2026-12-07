@@ -10,7 +10,7 @@ use Symfony\Component\HttpFoundation\Cookie;
 
 final class AuthTest extends FunctionalTestCase
 {
-    private const EMAIL = 'gracz@example.com';
+    private const EMAIL = 'player@example.com';
 
     public function testLoginSetsHttpOnlyTokenCookies(): void
     {
@@ -55,7 +55,7 @@ final class AuthTest extends FunctionalTestCase
 
     public function testLoginWithUnknownEmailFails(): void
     {
-        $data = self::data($this->postJson('/api/auth/login', ['email' => 'nikt@example.com', 'password' => 'tajnehaslo']));
+        $data = self::data($this->postJson('/api/auth/login', ['email' => 'nikt@example.com', 'password' => 'secretpass']));
 
         self::assertResponseStatusCodeSame(401);
         self::assertSame('Invalid credentials.', $data['message'] ?? null);

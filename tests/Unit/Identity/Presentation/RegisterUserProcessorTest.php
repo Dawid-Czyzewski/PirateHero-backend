@@ -34,9 +34,9 @@ final class RegisterUserProcessorTest extends TestCase
 
     public function testReturnsRegisteredUserResource(): void
     {
-        $resource = $this->processor()->process($this->input('gracz@example.com', 'Cebulak'), new Post());
+        $resource = $this->processor()->process($this->input('player@example.com', 'Cebulak'), new Post());
 
-        self::assertSame('gracz@example.com', $resource->email);
+        self::assertSame('player@example.com', $resource->email);
         self::assertSame('Cebulak', $resource->nick);
         self::assertSame(['ROLE_USER'], $resource->roles);
         self::assertSame(1, $this->users->count());
@@ -44,10 +44,10 @@ final class RegisterUserProcessorTest extends TestCase
 
     public function testMapsConflictsToViolationsOnEachField(): void
     {
-        $this->users->save(UserMother::create('gracz@example.com', 'Cebulak'));
+        $this->users->save(UserMother::create('player@example.com', 'Cebulak'));
 
         try {
-            $this->processor()->process($this->input('gracz@example.com', 'Cebulak'), new Post());
+            $this->processor()->process($this->input('player@example.com', 'Cebulak'), new Post());
             self::fail('Expected ValidationException');
         } catch (ValidationException $e) {
             $fields = [];
@@ -61,7 +61,7 @@ final class RegisterUserProcessorTest extends TestCase
     public function testMapsDomainRuleViolationTo422WithEnglishMessage(): void
     {
         try {
-            $this->processor()->process($this->input('gracz@example.com', 'ab'), new Post());
+            $this->processor()->process($this->input('player@example.com', 'ab'), new Post());
             self::fail('Expected ValidationException');
         } catch (ValidationException $e) {
             $violation = $e->getConstraintViolationList()->get(0);
@@ -75,21 +75,21 @@ final class RegisterUserProcessorTest extends TestCase
         $this->limiter = $this->limiterFactory(2);
         $processor = $this->processor();
 
-        $processor->process($this->input('a@example.com', 'Gracz1'), new Post());
-        $processor->process($this->input('b@example.com', 'Gracz2'), new Post());
+        $processor->process($this->input('a@example.com', 'Player1'), new Post());
+        $processor->process($this->input('b@example.com', 'Player2'), new Post());
 
         $this->expectException(TooManyRequestsHttpException::class);
-        $processor->process($this->input('c@example.com', 'Gracz3'), new Post());
+        $processor->process($this->input('c@example.com', 'Player3'), new Post());
     }
 
     public function testLimitIsCountedPerIp(): void
     {
         $this->limiter = $this->limiterFactory(1);
 
-        $this->processor('10.0.0.1')->process($this->input('a@example.com', 'Gracz1'), new Post());
-        $resource = $this->processor('10.0.0.2')->process($this->input('b@example.com', 'Gracz2'), new Post());
+        $this->processor('10.0.0.1')->process($this->input('a@example.com', 'Player1'), new Post());
+        $resource = $this->processor('10.0.0.2')->process($this->input('b@example.com', 'Player2'), new Post());
 
-        self::assertSame('Gracz2', $resource->nick);
+        self::assertSame('Player2', $resource->nick);
     }
 
     private function processor(string $ip = '127.0.0.1'): RegisterUserProcessor
@@ -118,7 +118,7 @@ final class RegisterUserProcessorTest extends TestCase
         $input = new RegisterUserInput();
         $input->email = $email;
         $input->nick = $nick;
-        $input->password = 'tajnehaslo';
+        $input->password = 'secretpass';
 
         return $input;
     }

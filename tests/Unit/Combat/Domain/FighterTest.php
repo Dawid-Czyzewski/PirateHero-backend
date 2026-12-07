@@ -16,27 +16,27 @@ final class FighterTest extends TestCase
 {
     public function testMaxHpIsEnduranceTimesTenPlusLevelTimesFive(): void
     {
-        self::assertSame(15, new Fighter('Gracz', 1, 1, 1, 1, 1)->maxHp());
+        self::assertSame(15, new Fighter('Player', 1, 1, 1, 1, 1)->maxHp());
         self::assertSame(70, new Fighter('Rekin', 4, 5, 5, 3, 2)->maxHp());
     }
 
     public function testMaxHpMatchesTheCharacterProfile(): void
     {
-        $fighter = new Fighter('Gracz', 3, 2, 4, 1, 1);
+        $fighter = new Fighter('Player', 3, 2, 4, 1, 1);
 
         self::assertSame(HitPoints::maximum(new Stats(2, 4, 1, 1), new Level(3))->value(), $fighter->maxHp());
     }
 
     public function testBaseDamageIsStrengthTimesTwoPlusTechnique(): void
     {
-        self::assertSame(13, new Fighter('Pała', 4, 5, 3, 3, 2)->baseDamage());
+        self::assertSame(13, new Fighter('Brute', 4, 5, 3, 3, 2)->baseDamage());
     }
 
     public function testExportsDataForTheFrontend(): void
     {
         self::assertSame(
-            ['name' => 'Kosa', 'level' => 1, 'strength' => 1, 'endurance' => 2, 'technique' => 3, 'charisma' => 4, 'maxHp' => 25],
-            new Fighter('Kosa', 1, 1, 2, 3, 4)->toArray(),
+            ['name' => 'Rival', 'level' => 1, 'strength' => 1, 'endurance' => 2, 'technique' => 3, 'charisma' => 4, 'maxHp' => 25],
+            new Fighter('Rival', 1, 1, 2, 3, 4)->toArray(),
         );
     }
 
@@ -45,8 +45,8 @@ final class FighterTest extends TestCase
      */
     public static function invalidValues(): iterable
     {
-        yield 'level' => ['Kosa', 0, 1];
-        yield 'stat' => ['Kosa', 1, 0];
+        yield 'level' => ['Rival', 0, 1];
+        yield 'stat' => ['Rival', 1, 0];
         yield 'blank name' => ['  ', 1, 1];
     }
 

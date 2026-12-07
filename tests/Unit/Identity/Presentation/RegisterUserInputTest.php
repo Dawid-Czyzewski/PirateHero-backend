@@ -21,7 +21,7 @@ final class RegisterUserInputTest extends TestCase
 
     public function testValidInputHasNoViolations(): void
     {
-        self::assertCount(0, $this->validator->validate($this->input('gracz@example.com', 'Cebulak', 'tajnehaslo')));
+        self::assertCount(0, $this->validator->validate($this->input('player@example.com', 'Cebulak', 'secretpass')));
     }
 
     /**
@@ -29,10 +29,10 @@ final class RegisterUserInputTest extends TestCase
      */
     public static function invalidInputs(): iterable
     {
-        yield 'invalid email' => ['nie-email', 'Cebulak', 'tajnehaslo', ['email']];
-        yield 'nick 2 chars' => ['gracz@example.com', 'ab', 'tajnehaslo', ['nick']];
-        yield 'nick 17 chars' => ['gracz@example.com', str_repeat('a', 17), 'tajnehaslo', ['nick']];
-        yield 'password 7 chars' => ['gracz@example.com', 'Cebulak', '1234567', ['password']];
+        yield 'invalid email' => ['nie-email', 'Cebulak', 'secretpass', ['email']];
+        yield 'nick 2 chars' => ['player@example.com', 'ab', 'secretpass', ['nick']];
+        yield 'nick 17 chars' => ['player@example.com', str_repeat('a', 17), 'secretpass', ['nick']];
+        yield 'password 7 chars' => ['player@example.com', 'Cebulak', '1234567', ['password']];
         yield 'everything empty' => ['', '', '', ['email', 'nick', 'password']];
     }
 

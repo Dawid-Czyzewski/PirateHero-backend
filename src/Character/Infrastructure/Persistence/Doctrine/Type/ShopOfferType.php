@@ -24,7 +24,7 @@ final class ShopOfferType extends JsonType
 
     public function convertToPHPValue(mixed $value, AbstractPlatform $platform): ShopOffer
     {
-        /** @var array{serial: int, level: int, stockedAt: string|null, tiles: list<array{id: string, slot: string, tier: int, level: int}|null>}|null $offer */
+        /** @var array{serial: int, level: int, lastFreeRerollAt?: string|null, tiles: list<array{id: string, slot: string, tier: int, level: int}|null>}|null $offer */
         $offer = parent::convertToPHPValue($value, $platform);
 
         return null === $offer ? ShopOffer::none() : ShopOffer::fromArray($offer);

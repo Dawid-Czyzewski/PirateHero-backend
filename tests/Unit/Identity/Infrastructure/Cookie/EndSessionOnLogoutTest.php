@@ -24,7 +24,7 @@ final class EndSessionOnLogoutTest extends TestCase
 
     public function testRevokesRefreshTokenFromCookie(): void
     {
-        $this->refreshTokens->save((new RefreshToken())->setRefreshToken('abc')->setUsername('gracz@example.com'));
+        $this->refreshTokens->save((new RefreshToken())->setRefreshToken('abc')->setUsername('player@example.com'));
 
         $this->logout(new Request(cookies: ['refresh_token' => 'abc']));
 
@@ -33,7 +33,7 @@ final class EndSessionOnLogoutTest extends TestCase
 
     public function testKeepsOtherRefreshTokens(): void
     {
-        $this->refreshTokens->save((new RefreshToken())->setRefreshToken('other')->setUsername('inny@example.com'));
+        $this->refreshTokens->save((new RefreshToken())->setRefreshToken('other')->setUsername('other@example.com'));
 
         $this->logout(new Request(cookies: ['refresh_token' => 'abc']));
 

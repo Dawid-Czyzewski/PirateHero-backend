@@ -13,18 +13,18 @@ final class EmailTest extends TestCase
 {
     public function testIsTrimmedAndLowercased(): void
     {
-        self::assertSame('gracz@example.com', (new Email('  Gracz@Example.COM '))->toString());
+        self::assertSame('player@example.com', (new Email('  Player@Example.COM '))->toString());
     }
 
     public function testEqualityIgnoresCase(): void
     {
-        self::assertTrue((new Email('gracz@example.com'))->equals(new Email('GRACZ@example.com')));
-        self::assertFalse((new Email('gracz@example.com'))->equals(new Email('inny@example.com')));
+        self::assertTrue((new Email('player@example.com'))->equals(new Email('PLAYER@example.com')));
+        self::assertFalse((new Email('player@example.com'))->equals(new Email('other@example.com')));
     }
 
     public function testAcceptsMaxLength(): void
     {
-        $value = 'gracz@'.str_repeat('a', 63).'.'.str_repeat('b', 63).'.'.str_repeat('c', 43).'.pl';
+        $value = 'player@'.str_repeat('a', 63).'.'.str_repeat('b', 63).'.'.str_repeat('c', 42).'.pl';
         self::assertSame(Email::MAX_LENGTH, \strlen($value));
 
         self::assertSame($value, (new Email($value))->toString());
@@ -37,8 +37,8 @@ final class EmailTest extends TestCase
     {
         yield 'empty' => [''];
         yield 'only spaces' => ['   '];
-        yield 'no at' => ['gracz.example.com'];
-        yield 'no domain' => ['gracz@'];
+        yield 'no at' => ['player.example.com'];
+        yield 'no domain' => ['player@'];
         yield 'no local part' => ['@example.com'];
         yield 'too long' => [str_repeat('a', Email::MAX_LENGTH).'@example.com'];
     }

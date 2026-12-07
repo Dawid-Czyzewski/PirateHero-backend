@@ -28,7 +28,7 @@ final readonly class GetShopOfferHandler
         $userId = UserId::fromString($query->userId);
         $character = $this->characters->ofUserId($userId) ?? throw CharacterNotFound::forUser($userId);
 
-        $character->restockShopIfStale($now, $this->random);
+        $character->restockShopIfStale($this->random);
         $this->characters->save($character);
 
         return ShopOfferView::fromOffer($character->shopOffer(), $now);

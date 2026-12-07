@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Unit\Character\Domain\Model;
 
 use App\Character\Domain\Exception\ItemNotFound;
+use App\Character\Domain\Model\InventoryBalance;
 use App\Character\Domain\Model\Item;
 use App\Character\Domain\Model\ShopOffer;
 use App\Character\Domain\Model\Slot;
@@ -14,41 +15,52 @@ use PHPUnit\Framework\TestCase;
 
 final class ShopOfferTest extends TestCase
 {
-    private const NOW = '2026-12-02 12:00:00';
+    private const NOW = '2026-12-06 12:00:00';
 
-    public function testAnEmptyOfferIsAlwaysStale(): void
+    public function testAnEmptyOfferIsStaleAndHasAFreeReroll(): void
     {
-        self::assertTrue(ShopOffer::none()->isStaleFor(1, new \DateTimeImmutable(self::NOW)));
+        self::assertTrue(ShopOffer::none()->isStaleFor(1));
+        self::assertSame(0, ShopOffer::none()->freeRerollInSeconds(self::now()));
         self::assertSame([], ShopOffer::none()->tiles());
     }
 
-    public function testRestocksSixTilesForTheLevelWithRolledSlotsAndTiers(): void
+    public function testRestocksNineTilesForTheLevelWithRolledSlotsAndTiers(): void
     {
         $offer = self::stocked(4);
 
+        self::assertCount(InventoryBalance::SHOP_TILES, $offer->tiles());
         self::assertSame(
             [['1-1', Slot::Gloves, 1], ['1-2', Slot::Shorts, 1], ['1-3', Slot::Shoes, 1], ['1-4', Slot::Accessory, 1], ['1-5', Slot::Gloves, 2], ['1-6', Slot::Gloves, 3]],
-            array_map(static fn (?Item $item): array => [$item?->id, $item?->slot, $item?->tier], $offer->tiles()),
+            array_map(static fn (?Item $item): array => [$item?->id, $item?->slot, $item?->tier], \array_slice($offer->tiles(), 0, 6)),
         );
         self::assertSame([4], array_values(array_unique(array_map(static fn (?Item $item): ?int => $item?->level, $offer->tiles()))));
     }
 
-    public function testEveryRestockGetsNewItemIds(): void
-    {
-        $again = self::stocked(1)->restocked(1, new \DateTimeImmutable(self::NOW), SequenceRandomIntProvider::always(1));
-
-        self::assertSame('2-1', $again->tiles()[0]?->id);
-    }
-
-    public function testGoesStaleAfterALevelUpOrFourHours(): void
+    public function testStaysUntilTheLevelChangesOrTheTileCountIsOld(): void
     {
         $offer = self::stocked(3);
+        $sixTiles = ShopOffer::fromArray(['serial' => 1, 'level' => 3, 'tiles' => \array_slice($offer->toArray()['tiles'], 0, 6)]);
 
-        self::assertFalse($offer->isStaleFor(3, new \DateTimeImmutable('2026-12-02 15:59:59')));
-        self::assertSame(1, $offer->secondsToRestock(new \DateTimeImmutable('2026-12-02 15:59:59')));
-        self::assertTrue($offer->isStaleFor(4, new \DateTimeImmutable(self::NOW)));
-        self::assertTrue($offer->isStaleFor(3, new \DateTimeImmutable('2026-12-02 16:00:00')));
-        self::assertSame(0, $offer->secondsToRestock(new \DateTimeImmutable('2026-12-02 17:00:00')));
+        self::assertFalse($offer->isStaleFor(3));
+        self::assertTrue($offer->isStaleFor(4));
+        self::assertTrue($sixTiles->isStaleFor(3));
+    }
+
+    public function testAFreeRerollStartsTheTwentyFourHourCountdown(): void
+    {
+        $offer = self::stocked(1)->restocked(1, SequenceRandomIntProvider::always(1), self::now());
+
+        self::assertSame('2-1', $offer->tiles()[0]?->id);
+        self::assertSame(24 * 3600, $offer->freeRerollInSeconds(self::now()));
+        self::assertSame(1, $offer->freeRerollInSeconds(new \DateTimeImmutable('2026-12-07 11:59:59')));
+        self::assertSame(0, $offer->freeRerollInSeconds(new \DateTimeImmutable('2026-12-07 12:00:00')));
+    }
+
+    public function testAPaidOrLevelUpRestockKeepsTheFreeRerollCountdown(): void
+    {
+        $offer = self::stocked(1)->restocked(1, SequenceRandomIntProvider::always(1), self::now())->restocked(2, SequenceRandomIntProvider::always(1));
+
+        self::assertSame(24 * 3600, $offer->freeRerollInSeconds(self::now()));
     }
 
     public function testSoldItemLeavesAnEmptyTile(): void
@@ -56,22 +68,29 @@ final class ShopOfferTest extends TestCase
         $offer = self::stocked(1)->without(ScriptedShop::SHOES);
 
         self::assertNull($offer->tiles()[2]);
-        self::assertCount(6, $offer->tiles());
+        self::assertCount(InventoryBalance::SHOP_TILES, $offer->tiles());
 
         $this->expectException(ItemNotFound::class);
         $offer->item(ScriptedShop::SHOES);
     }
 
-    public function testRoundTripsThroughAnArray(): void
+    public function testRoundTripsThroughAnArrayAndReadsOffersSavedBeforeFreeRerolls(): void
     {
-        $offer = self::stocked(2)->without(ScriptedShop::GLOVES);
+        $offer = self::stocked(2)->restocked(2, ScriptedShop::random(), self::now())->without('2-1');
+        $legacy = ['serial' => 1, 'level' => 2, 'stockedAt' => '2026-12-01T12:00:00+00:00', 'tiles' => []];
 
         self::assertEquals($offer, ShopOffer::fromArray($offer->toArray()));
-        self::assertStringStartsWith('2026-12-02T12:00:00', (string) $offer->toArray()['stockedAt']);
+        self::assertStringStartsWith('2026-12-06T12:00:00', (string) $offer->toArray()['lastFreeRerollAt']);
+        self::assertSame(0, ShopOffer::fromArray($legacy)->freeRerollInSeconds(self::now()));
     }
 
     private static function stocked(int $level): ShopOffer
     {
-        return ShopOffer::none()->restocked($level, new \DateTimeImmutable(self::NOW), ScriptedShop::random());
+        return ShopOffer::none()->restocked($level, ScriptedShop::random());
+    }
+
+    private static function now(): \DateTimeImmutable
+    {
+        return new \DateTimeImmutable(self::NOW);
     }
 }

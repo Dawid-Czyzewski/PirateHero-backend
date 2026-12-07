@@ -30,7 +30,7 @@ final class CharacterApiTest extends FunctionalTestCase
 
     public function testCreatesCharacterWithStartingValues(): void
     {
-        $data = self::data($this->postJson('/api/characters', self::APPEARANCE, $this->tokenFor('gracz@example.com', 'Cebulak')));
+        $data = self::data($this->postJson('/api/characters', self::APPEARANCE, $this->tokenFor('player@example.com', 'Cebulak')));
 
         self::assertResponseStatusCodeSame(201);
         self::assertIsString($data['id'] ?? null);
@@ -38,7 +38,8 @@ final class CharacterApiTest extends FunctionalTestCase
         self::assertSame(1, $data['level']);
         self::assertSame(15, $data['maxHp']);
         self::assertSame(['current' => 0, 'required' => 100], $data['experience']);
-        self::assertSame(['strength' => 1, 'endurance' => 1, 'technique' => 1, 'charisma' => 1], $data['stats']);
+        self::assertSame(['base' => 1, 'items' => 0, 'total' => 1], $data['stats']['strength']);
+        self::assertSame([1, 1, 1, 1], array_column($data['stats'], 'total'));
         self::assertSame(['current' => 100, 'max' => 100, 'nextPointInSeconds' => null], $data['stamina']);
         self::assertSame(['current' => 10, 'max' => 10, 'nextPointInSeconds' => null], $data['fightPoints']);
         self::assertSame(['onions' => 100, 'goldTeeth' => 10, 'reach' => 0, 'medals' => 0], $data['wallet']);
@@ -47,7 +48,7 @@ final class CharacterApiTest extends FunctionalTestCase
 
     public function testSecondCharacterForSameUserIsConflict(): void
     {
-        $token = $this->tokenFor('gracz@example.com');
+        $token = $this->tokenFor('player@example.com');
         $this->postJson('/api/characters', self::APPEARANCE, $token);
         self::assertResponseStatusCodeSame(201);
 
@@ -75,7 +76,7 @@ final class CharacterApiTest extends FunctionalTestCase
     #[DataProvider('invalidAppearances')]
     public function testRejectsAppearanceOutOfRange(array $override, string $field, string $message): void
     {
-        $data = self::data($this->postJson('/api/characters', [...self::APPEARANCE, ...$override], $this->tokenFor('gracz@example.com')));
+        $data = self::data($this->postJson('/api/characters', [...self::APPEARANCE, ...$override], $this->tokenFor('player@example.com')));
 
         self::assertResponseStatusCodeSame(422);
         self::assertSame([$field => $message], self::violations($data));
@@ -83,7 +84,7 @@ final class CharacterApiTest extends FunctionalTestCase
 
     public function testRejectsMissingAppearanceFields(): void
     {
-        $data = self::data($this->postJson('/api/characters', ['face' => 1], $this->tokenFor('gracz@example.com')));
+        $data = self::data($this->postJson('/api/characters', ['face' => 1], $this->tokenFor('player@example.com')));
 
         self::assertResponseStatusCodeSame(422);
         self::assertSame(['hair', 'beard', 'skin', 'tattoo'], array_keys(self::violations($data)));
@@ -91,7 +92,7 @@ final class CharacterApiTest extends FunctionalTestCase
 
     public function testInvalidRequestDoesNotCreateCharacter(): void
     {
-        $token = $this->tokenFor('gracz@example.com');
+        $token = $this->tokenFor('player@example.com');
         $this->postJson('/api/characters', [...self::APPEARANCE, 'skin' => 9], $token);
 
         $this->getJson('/api/me/character', $token);
@@ -101,7 +102,7 @@ final class CharacterApiTest extends FunctionalTestCase
 
     public function testReadsOwnCharacter(): void
     {
-        $token = $this->tokenFor('gracz@example.com', 'Kapitan');
+        $token = $this->tokenFor('player@example.com', 'Kapitan');
         $created = self::data($this->postJson('/api/characters', self::APPEARANCE, $token));
 
         $data = self::data($this->getJson('/api/me/character', $token));
@@ -114,7 +115,7 @@ final class CharacterApiTest extends FunctionalTestCase
 
     public function testReadsExperienceTowardsNextLevel(): void
     {
-        $token = $this->tokenFor('gracz@example.com');
+        $token = $this->tokenFor('player@example.com');
         $created = self::data($this->postJson('/api/characters', self::APPEARANCE, $token));
         self::assertIsString($created['id'] ?? null);
         $this->grantExperience($created['id'], 350);
@@ -129,7 +130,7 @@ final class CharacterApiTest extends FunctionalTestCase
 
     public function testReadsStaminaRegeneratingAfterSpending(): void
     {
-        $token = $this->tokenFor('gracz@example.com');
+        $token = $this->tokenFor('player@example.com');
         $created = self::data($this->postJson('/api/characters', self::APPEARANCE, $token));
         self::assertIsString($created['id'] ?? null);
         $this->changeCharacter($created['id'], static fn (Character $character) => $character->spendStamina(10, new \DateTimeImmutable()));
@@ -147,7 +148,7 @@ final class CharacterApiTest extends FunctionalTestCase
 
     public function testReadWithoutCharacterIsNotFound(): void
     {
-        $data = self::data($this->getJson('/api/me/character', $this->tokenFor('gracz@example.com')));
+        $data = self::data($this->getJson('/api/me/character', $this->tokenFor('player@example.com')));
 
         self::assertResponseStatusCodeSame(404);
         self::assertSame('Character not found.', $data['detail'] ?? null);
@@ -191,15 +192,15 @@ final class CharacterApiTest extends FunctionalTestCase
     #[DataProvider('trainableStats')]
     public function testTrainingRaisesTheStatAndReturnsTheCharacter(string $stat, int $maxHp): void
     {
-        $token = $this->tokenFor('gracz@example.com');
+        $token = $this->tokenFor('player@example.com');
         $this->postJson('/api/characters', self::APPEARANCE, $token);
 
         $data = self::data($this->postJson('/api/me/character/training', ['stat' => $stat], $token));
 
         self::assertResponseStatusCodeSame(200);
         self::assertIsArray($data['stats'] ?? null);
-        self::assertSame(2, $data['stats'][$stat]);
-        self::assertSame(4 + 1, array_sum($data['stats']));
+        self::assertSame(['base' => 2, 'items' => 0, 'total' => 2], $data['stats'][$stat]);
+        self::assertSame(4 + 1, array_sum(array_column($data['stats'], 'base')));
         self::assertSame($maxHp, $data['maxHp']);
         self::assertIsArray($data['stamina'] ?? null);
         self::assertSame(90, $data['stamina']['current']);
@@ -213,7 +214,7 @@ final class CharacterApiTest extends FunctionalTestCase
 
     public function testTrainingWithoutEnoughStaminaIsConflict(): void
     {
-        $token = $this->tokenFor('gracz@example.com');
+        $token = $this->tokenFor('player@example.com');
         $created = self::data($this->postJson('/api/characters', self::APPEARANCE, $token));
         self::assertIsString($created['id'] ?? null);
         $this->changeCharacter($created['id'], static fn (Character $character) => $character->spendStamina(95, new \DateTimeImmutable()));
@@ -224,7 +225,7 @@ final class CharacterApiTest extends FunctionalTestCase
         self::assertSame('Za mało Kondychy na trening: potrzeba 10, masz 5.', $data['detail'] ?? null);
         $saved = self::data($this->getJson('/api/me/character', $token));
         self::assertIsArray($saved['stats'] ?? null);
-        self::assertSame(1, $saved['stats']['strength']);
+        self::assertSame(1, $saved['stats']['strength']['base']);
     }
 
     /**
@@ -242,7 +243,7 @@ final class CharacterApiTest extends FunctionalTestCase
     #[DataProvider('invalidTrainingBodies')]
     public function testTrainingRejectsUnknownStat(array $body): void
     {
-        $token = $this->tokenFor('gracz@example.com');
+        $token = $this->tokenFor('player@example.com');
         $this->postJson('/api/characters', self::APPEARANCE, $token);
 
         $data = self::data($this->postJson('/api/me/character/training', $body, $token));
@@ -260,7 +261,7 @@ final class CharacterApiTest extends FunctionalTestCase
 
     public function testTrainingWithoutCharacterIsNotFound(): void
     {
-        $this->postJson('/api/me/character/training', ['stat' => 'strength'], $this->tokenFor('gracz@example.com'));
+        $this->postJson('/api/me/character/training', ['stat' => 'strength'], $this->tokenFor('player@example.com'));
 
         self::assertResponseStatusCodeSame(404);
     }

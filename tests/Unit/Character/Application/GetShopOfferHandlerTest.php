@@ -38,28 +38,30 @@ final class GetShopOfferHandlerTest extends TestCase
         ));
     }
 
-    public function testStocksAnEmptyShopAndKeepsItUntilItGoesStale(): void
+    public function testStocksAnEmptyShopAndKeepsItWithoutTimeLimit(): void
     {
         $view = $this->handler()(new GetShopOfferQuery(self::USER_ID));
-        $this->clock->sleep(3600);
+        $this->clock->sleep(30 * 24 * 3600);
         $later = $this->handler()(new GetShopOfferQuery(self::USER_ID));
 
-        self::assertCount(6, $view->tiles);
-        self::assertSame(['id' => '1-1', 'slot' => 'gloves', 'tier' => 1, 'level' => 1, 'name' => 'Bandaże bokserskie', 'bonus' => ['stat' => 'strength', 'value' => 1], 'price' => 15], (array) $view->tiles[0]);
-        self::assertSame(4 * 3600, $view->secondsToRestock);
+        self::assertCount(9, $view->tiles);
+        self::assertSame(['id' => '1-1', 'slot' => 'gloves', 'tier' => 1, 'level' => 1, 'name' => 'Bandaże bokserskie', 'bonus' => ['stat' => 'strength', 'value' => 1], 'price' => 15, 'sellPrice' => 3], (array) $view->tiles[0]);
+        self::assertSame(0, $view->freeRerollInSeconds);
         self::assertSame(1, $view->rerollCost);
-        self::assertSame(3 * 3600, $later->secondsToRestock);
         self::assertSame(array_map(static fn (?ItemView $item): ?string => $item?->id, $view->tiles), array_map(static fn (?ItemView $item): ?string => $item?->id, $later->tiles));
     }
 
-    public function testRerollBringsNewItemsForAGoldTooth(): void
+    public function testRerollIsFreeOnceADayAndThenCostsAGoldTooth(): void
     {
         $this->handler()(new GetShopOfferQuery(self::USER_ID));
+        $reroll = new RerollShopHandler($this->characters, ScriptedShop::random(), $this->clock);
 
-        (new RerollShopHandler($this->characters, ScriptedShop::random(), $this->clock))(new RerollShopCommand(self::USER_ID));
+        $reroll(new RerollShopCommand(self::USER_ID));
+        $afterFree = $this->handler()(new GetShopOfferQuery(self::USER_ID));
+        $reroll(new RerollShopCommand(self::USER_ID));
 
-        $view = $this->handler()(new GetShopOfferQuery(self::USER_ID));
-        self::assertSame('2-1', $view->tiles[0]?->id);
+        self::assertSame('2-1', $afterFree->tiles[0]?->id);
+        self::assertSame(24 * 3600, $afterFree->freeRerollInSeconds);
         self::assertSame(9, $this->characters->ofUserId(UserId::fromString(self::USER_ID))?->wallet()->goldTeeth());
     }
 

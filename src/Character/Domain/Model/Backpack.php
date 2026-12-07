@@ -9,8 +9,6 @@ use App\Character\Domain\Exception\ItemNotInBackpack;
 
 final readonly class Backpack
 {
-    public const CAPACITY = 16;
-
     /**
      * @param list<Item> $items
      */
@@ -33,8 +31,8 @@ final readonly class Backpack
 
     public function add(Item $item): self
     {
-        if (\count($this->items) >= self::CAPACITY) {
-            throw BackpackFull::withCapacity(self::CAPACITY);
+        if (\count($this->items) >= InventoryBalance::BACKPACK_CAPACITY) {
+            throw BackpackFull::withCapacity(InventoryBalance::BACKPACK_CAPACITY);
         }
 
         return new self([...$this->items, $item]);
@@ -56,6 +54,11 @@ final readonly class Backpack
         $this->item($itemId);
 
         return new self(array_values(array_filter($this->items, static fn (Item $item): bool => $item->id !== $itemId)));
+    }
+
+    public function itemAt(int $index): Item
+    {
+        return $this->items[$index] ?? throw ItemNotInBackpack::atIndex($index);
     }
 
     /**

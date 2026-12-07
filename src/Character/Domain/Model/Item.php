@@ -8,10 +8,6 @@ use App\Character\Domain\Exception\InvalidCharacterData;
 
 final readonly class Item
 {
-    public const TIERS = [1, 2, 3];
-    public const BONUS_PERCENT_PER_LEVEL = [1 => 50, 2 => 100, 3 => 150];
-    public const PRICE_PER_LEVEL = [1 => 15, 2 => 40, 3 => 100];
-
     private const NAMES = [
         'gloves' => [1 => 'Bandaże bokserskie', 2 => 'Czerwone rękawice treningowe', 3 => 'Złote rękawice czempiona'],
         'shorts' => [1 => 'Dresowe spodenki', 2 => 'Spodenki z lampasem', 3 => 'Szorty czempiona'],
@@ -23,6 +19,7 @@ final readonly class Item
     public Stat $bonusStat;
     public int $bonusValue;
     public int $price;
+    public int $sellPrice;
 
     /**
      * @param 1|2|3 $tier
@@ -35,13 +32,14 @@ final readonly class Item
     ) {
         $this->name = self::NAMES[$slot->value][$tier];
         $this->bonusStat = $slot->boostedStat();
-        $this->bonusValue = max(1, (int) round($level * self::BONUS_PERCENT_PER_LEVEL[$tier] / 100));
-        $this->price = self::PRICE_PER_LEVEL[$tier] * $level;
+        $this->bonusValue = max(1, (int) round($level * InventoryBalance::BONUS_PERCENT_PER_LEVEL[$tier] / 100));
+        $this->price = InventoryBalance::PRICE_PER_LEVEL[$tier] * $level;
+        $this->sellPrice = InventoryBalance::sellPrice($this->price);
     }
 
     public static function forLevel(string $id, Slot $slot, int $tier, int $level): self
     {
-        if (!\in_array($tier, self::TIERS, true)) {
+        if (!\in_array($tier, InventoryBalance::TIERS, true)) {
             throw InvalidCharacterData::outOfRange('tier', $tier, 1, 3);
         }
         if ($level < Level::MIN) {

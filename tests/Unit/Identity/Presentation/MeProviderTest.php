@@ -18,7 +18,7 @@ final class MeProviderTest extends TestCase
 {
     public function testReturnsLoggedInUser(): void
     {
-        $user = UserMother::create('gracz@example.com', 'Cebulak');
+        $user = UserMother::create('player@example.com', 'Cebulak');
         $users = new InMemoryUserRepository();
         $users->save($user);
 

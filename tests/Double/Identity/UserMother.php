@@ -15,7 +15,7 @@ final class UserMother
     public const ID = '01a1a31d-3df0-7194-80d3-f04533ffb060';
 
     public static function create(
-        string $email = 'gracz@example.com',
+        string $email = 'player@example.com',
         string $nick = 'Cebulak',
         string $id = self::ID,
     ): User {
@@ -23,7 +23,7 @@ final class UserMother
             UserId::fromString($id),
             new Email($email),
             new Nick($nick),
-            new HashedPassword('hashed:tajnehaslo'),
+            new HashedPassword('hashed:secretpass'),
             new \DateTimeImmutable('2026-11-03 12:00:00'),
         );
     }

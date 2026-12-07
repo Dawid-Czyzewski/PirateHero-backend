@@ -15,7 +15,7 @@ use App\Character\Presentation\Api\Output\CharacterAppearance;
 use App\Character\Presentation\Api\Output\CharacterEquipment;
 use App\Character\Presentation\Api\Output\CharacterExperience;
 use App\Character\Presentation\Api\Output\CharacterPool;
-use App\Character\Presentation\Api\Output\CharacterStats;
+use App\Character\Presentation\Api\Output\CharacterStatBreakdown;
 use App\Character\Presentation\Api\Output\CharacterWallet;
 use App\Character\Presentation\Api\Output\ItemOutput;
 use App\Character\Presentation\Api\State\BuyItemProcessor;
@@ -66,14 +66,15 @@ use App\Character\Presentation\Api\State\UnequipItemProcessor;
         new Post(
             uriTemplate: '/me/shop/purchases',
             status: 200,
-            description: 'Buys an item for onions into the backpack and returns the updated character.',
+            description: 'Buys an item for onions into the backpack (default) or straight into its slot, sending the worn item to the backpack, and returns the updated character.',
             openapi: new OpenApiOperation(responses: [
                 '401' => new OpenApiResponse('Missing or invalid JWT.'),
                 '404' => new OpenApiResponse('Character or item not found.'),
                 '409' => new OpenApiResponse('Not enough onions or the backpack is full.'),
+                '422' => new OpenApiResponse('Invalid body or the item does not fit the target slot.'),
             ]),
             security: "is_granted('ROLE_USER')",
-            input: ItemInput::class,
+            input: PurchaseInput::class,
             processor: BuyItemProcessor::class,
         ),
         new Post(
@@ -116,9 +117,7 @@ final class CharacterResource
         public CharacterExperience $experience,
         public CharacterPool $stamina,
         public CharacterPool $fightPoints,
-        public CharacterStats $stats,
-        public CharacterStats $bonuses,
-        public CharacterStats $effectiveStats,
+        public CharacterStatBreakdown $stats,
         public CharacterWallet $wallet,
         public CharacterAppearance $appearance,
         public CharacterEquipment $equipment,
@@ -137,9 +136,7 @@ final class CharacterResource
             new CharacterExperience(...$view->experience),
             new CharacterPool(...$view->stamina),
             new CharacterPool(...$view->fightPoints),
-            new CharacterStats(...$view->stats),
-            new CharacterStats(...$view->bonuses),
-            new CharacterStats(...$view->effectiveStats),
+            CharacterStatBreakdown::fromView($view->stats),
             new CharacterWallet(...$view->wallet),
             new CharacterAppearance(...$view->appearance),
             CharacterEquipment::fromViews($view->equipment),

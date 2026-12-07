@@ -14,13 +14,14 @@ use App\Character\Domain\Exception\BackpackFull;
 use App\Character\Domain\Exception\CharacterNotFound;
 use App\Character\Domain\Exception\InsufficientOnions;
 use App\Character\Domain\Exception\ItemNotFound;
+use App\Character\Domain\Exception\SlotMismatch;
 use App\Character\Presentation\Api\CharacterResource;
-use App\Character\Presentation\Api\ItemInput;
+use App\Character\Presentation\Api\PurchaseInput;
 use App\Shared\Application\Security\CurrentUser;
 use Symfony\Component\Security\Core\Exception\AccessDeniedException;
 
 /**
- * @implements ProcessorInterface<ItemInput, CharacterResource>
+ * @implements ProcessorInterface<PurchaseInput, CharacterResource>
  */
 final readonly class BuyItemProcessor implements ProcessorInterface
 {
@@ -36,8 +37,8 @@ final readonly class BuyItemProcessor implements ProcessorInterface
         $userId = ($this->currentUser->userId() ?? throw new AccessDeniedException())->toString();
 
         try {
-            ($this->handler)(new BuyItemCommand($userId, $data->itemId()));
-        } catch (CharacterNotFound|ItemNotFound|InsufficientOnions|BackpackFull $error) {
+            ($this->handler)(new BuyItemCommand($userId, $data->itemId(), $data->target()));
+        } catch (CharacterNotFound|ItemNotFound|InsufficientOnions|BackpackFull|SlotMismatch $error) {
             throw ItemHttpErrors::of($error);
         }
 

@@ -19,6 +19,7 @@ final readonly class ItemView
         public string $name,
         public array $bonus,
         public int $price,
+        public int $sellPrice,
     ) {
     }
 
@@ -32,6 +33,7 @@ final readonly class ItemView
             $item->name,
             ['stat' => $item->bonusStat->value, 'value' => $item->bonusValue],
             $item->price,
+            $item->sellPrice,
         );
     }
 

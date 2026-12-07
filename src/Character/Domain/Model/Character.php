@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Character\Domain\Model;
 
 use App\Character\Domain\Exception\SlotEmpty;
+use App\Character\Domain\Exception\SlotMismatch;
 use App\Shared\Domain\Model\UserId;
 use App\Shared\Domain\Random\RandomIntProvider;
 
@@ -146,26 +147,60 @@ class Character
         return $this->shopOffer;
     }
 
-    public function restockShopIfStale(\DateTimeImmutable $now, RandomIntProvider $random): void
+    public function restockShopIfStale(RandomIntProvider $random): void
     {
-        if ($this->shopOffer->isStaleFor($this->level->value(), $now)) {
-            $this->shopOffer = $this->shopOffer->restocked($this->level->value(), $now, $random);
+        if ($this->shopOffer->isStaleFor($this->level->value())) {
+            $this->shopOffer = $this->shopOffer->restocked($this->level->value(), $random);
         }
     }
 
     public function rerollShop(\DateTimeImmutable $now, RandomIntProvider $random): void
     {
-        $this->wallet = $this->wallet->spendGoldTeeth(ShopOffer::REROLL_GOLD_TEETH);
-        $this->shopOffer = $this->shopOffer->restocked($this->level->value(), $now, $random);
+        $free = 0 === $this->shopOffer->freeRerollInSeconds($now);
+        if (!$free) {
+            $this->wallet = $this->wallet->spendGoldTeeth(InventoryBalance::REROLL_GOLD_TEETH);
+        }
+        $this->shopOffer = $this->shopOffer->restocked($this->level->value(), $random, $free ? $now : null);
     }
 
-    public function buy(string $itemId): void
+    public function buy(string $itemId, ?Slot $target = null): void
     {
         $item = $this->shopOffer->item($itemId);
-        $backpack = $this->backpack->add($item);
+        if (null !== $target && $target !== $item->slot) {
+            throw SlotMismatch::of($item->slot, $target);
+        }
+        $backpack = $this->backpackAfterBuying($item, $target);
         $this->wallet = $this->wallet->spendOnions($item->price);
+
         $this->backpack = $backpack;
+        if (null !== $target) {
+            $this->equipment = $this->equipment->with($target, $item);
+        }
         $this->shopOffer = $this->shopOffer->without($itemId);
+    }
+
+    private function backpackAfterBuying(Item $item, ?Slot $target): Backpack
+    {
+        if (null === $target) {
+            return $this->backpack->add($item);
+        }
+        $worn = $this->equipment->itemIn($target);
+
+        return null === $worn ? $this->backpack : $this->backpack->add($worn);
+    }
+
+    public function sell(ItemSource $source): int
+    {
+        if (null !== $source->slot) {
+            $item = $this->equipment->itemIn($source->slot) ?? throw SlotEmpty::of($source->slot);
+            $this->equipment = $this->equipment->with($source->slot, null);
+        } else {
+            $item = $this->backpack->itemAt((int) $source->backpackIndex);
+            $this->backpack = $this->backpack->without($item->id);
+        }
+        $this->wallet = $this->wallet->earnOnions($item->sellPrice);
+
+        return $item->sellPrice;
     }
 
     public function equip(string $itemId): void
