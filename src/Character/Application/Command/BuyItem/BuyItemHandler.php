@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Character\Application\Command\BuyItem;
 
 use App\Character\Domain\Exception\BackpackFull;
+use App\Character\Domain\Exception\BackpackPlaceOccupied;
+use App\Character\Domain\Exception\BackpackPlaceOutOfRange;
 use App\Character\Domain\Exception\CharacterNotFound;
 use App\Character\Domain\Exception\InsufficientOnions;
 use App\Character\Domain\Exception\ItemNotFound;
@@ -23,6 +25,8 @@ final readonly class BuyItemHandler
      * @throws ItemNotFound
      * @throws InsufficientOnions
      * @throws BackpackFull
+     * @throws BackpackPlaceOccupied
+     * @throws BackpackPlaceOutOfRange
      * @throws SlotMismatch
      */
     public function __invoke(BuyItemCommand $command): void

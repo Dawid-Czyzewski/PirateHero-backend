@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Functional;
 
+use App\Combat\Presentation\Api\State\DuelProcessor;
 use PHPUnit\Framework\Attributes\DataProvider;
 
 final class DuelApiTest extends FunctionalTestCase
@@ -26,14 +27,14 @@ final class DuelApiTest extends FunctionalTestCase
 
     public function testListsOtherPlayersButNeverTheAsker(): void
     {
-        $token = $this->playerWithCharacter('player@example.com', 'Cebulak');
-        $this->playerWithCharacter('rywal@example.com', 'Rywal');
+        $token = $this->playerWithCharacter('player@example.com', 'Brawler');
+        $this->playerWithCharacter('rival@example.com', 'Rival');
 
         $opponents = array_values(self::data($this->getJson('/api/me/opponents', $token)));
 
         self::assertResponseIsSuccessful();
         self::assertCount(1, $opponents);
-        self::assertSame('Rywal', $opponents[0]['nick'] ?? null);
+        self::assertSame('Rival', $opponents[0]['nick'] ?? null);
         self::assertSame(1, $opponents[0]['level'] ?? null);
         self::assertSame(0, $opponents[0]['medals'] ?? null);
         self::assertSame(15, $opponents[0]['maxHp'] ?? null);
@@ -43,7 +44,7 @@ final class DuelApiTest extends FunctionalTestCase
 
     public function testListIsEmptyWithoutOtherPlayers(): void
     {
-        self::assertSame([], self::data($this->getJson('/api/me/opponents', $this->playerWithCharacter('player@example.com', 'Cebulak'))));
+        self::assertSame([], self::data($this->getJson('/api/me/opponents', $this->playerWithCharacter('player@example.com', 'Brawler'))));
     }
 
     public function testDuelRequiresToken(): void
@@ -55,16 +56,16 @@ final class DuelApiTest extends FunctionalTestCase
 
     public function testDuelSavesTheOutcomeForBothPlayers(): void
     {
-        $token = $this->playerWithCharacter('player@example.com', 'Cebulak');
-        $rivalToken = $this->playerWithCharacter('rywal@example.com', 'Rywal');
+        $token = $this->playerWithCharacter('player@example.com', 'Brawler');
+        $rivalToken = $this->playerWithCharacter('rival@example.com', 'Rival');
         $opponentId = $this->onlyOpponentId($token);
 
         $duel = self::data($this->postJson('/api/me/duels', ['opponentId' => $opponentId], $token));
 
         self::assertResponseIsSuccessful();
-        self::assertSame('Cebulak', $duel['attacker']['name']);
+        self::assertSame('Brawler', $duel['attacker']['name']);
         self::assertSame($opponentId, $duel['defender']['id']);
-        self::assertSame('Rywal', $duel['defender']['fighter']['name']);
+        self::assertSame('Rival', $duel['defender']['fighter']['name']);
         self::assertContains($duel['winner'], ['attacker', 'defender']);
         self::assertSame(['number', 'striker', 'damage', 'attackerHp', 'defenderHp'], array_keys($duel['rounds'][0]));
         self::assertSame(1, $duel['fightPointCost']);
@@ -80,8 +81,8 @@ final class DuelApiTest extends FunctionalTestCase
 
     public function testFightsTheSameRivalAgainUntilFightPointsRunOut(): void
     {
-        $token = $this->playerWithCharacter('player@example.com', 'Cebulak');
-        $this->playerWithCharacter('rywal@example.com', 'Rywal');
+        $token = $this->playerWithCharacter('player@example.com', 'Brawler');
+        $this->playerWithCharacter('rival@example.com', 'Rival');
         $opponentId = $this->onlyOpponentId($token);
 
         for ($duel = 1; $duel <= 10; ++$duel) {
@@ -92,23 +93,23 @@ final class DuelApiTest extends FunctionalTestCase
         $data = self::data($this->postJson('/api/me/duels', ['opponentId' => $opponentId], $token));
 
         self::assertResponseStatusCodeSame(409);
-        self::assertSame('Za mało punktów walki: potrzeba 1, masz 0.', $data['detail'] ?? null);
+        self::assertSame(\sprintf(DuelProcessor::NOT_ENOUGH_FIGHT_POINTS, 1, 0), $data['detail'] ?? null);
     }
 
     public function testRefusesToDuelOneself(): void
     {
-        $token = $this->playerWithCharacter('player@example.com', 'Cebulak');
+        $token = $this->playerWithCharacter('player@example.com', 'Brawler');
         $ownId = self::data($this->getJson('/api/me/character', $token))['id'];
 
         $data = self::data($this->postJson('/api/me/duels', ['opponentId' => $ownId], $token));
 
         self::assertResponseStatusCodeSame(422);
-        self::assertSame('Nie możesz walczyć sam ze sobą.', $data['detail'] ?? null);
+        self::assertSame(DuelProcessor::SELF_DUEL, $data['detail'] ?? null);
     }
 
     public function testUnknownOpponentIsNotFound(): void
     {
-        $data = self::data($this->postJson('/api/me/duels', ['opponentId' => '01a1a3a0-0000-7000-8000-00000000ffff'], $this->playerWithCharacter('player@example.com', 'Cebulak')));
+        $data = self::data($this->postJson('/api/me/duels', ['opponentId' => '01a1a3a0-0000-7000-8000-00000000ffff'], $this->playerWithCharacter('player@example.com', 'Brawler')));
 
         self::assertResponseStatusCodeSame(404);
         self::assertSame('Opponent not found.', $data['detail'] ?? null);
@@ -121,7 +122,7 @@ final class DuelApiTest extends FunctionalTestCase
     {
         yield 'missing' => [[]];
         yield 'blank' => [['opponentId' => '']];
-        yield 'not a uuid' => [['opponentId' => 'kosa']];
+        yield 'not a uuid' => [['opponentId' => 'scythe']];
     }
 
     /**
@@ -130,18 +131,18 @@ final class DuelApiTest extends FunctionalTestCase
     #[DataProvider('invalidBodies')]
     public function testRejectsInvalidOpponentId(array $body): void
     {
-        $this->postJson('/api/me/duels', $body, $this->playerWithCharacter('player@example.com', 'Cebulak'));
+        $this->postJson('/api/me/duels', $body, $this->playerWithCharacter('player@example.com', 'Brawler'));
 
         self::assertResponseStatusCodeSame(422);
     }
 
     public function testNpcFightsAreGone(): void
     {
-        $token = $this->playerWithCharacter('player@example.com', 'Cebulak');
+        $token = $this->playerWithCharacter('player@example.com', 'Brawler');
 
         $this->getJson('/api/npcs', $token);
         self::assertResponseStatusCodeSame(404);
-        $this->postJson('/api/me/fights', ['npcId' => 'kosa'], $token);
+        $this->postJson('/api/me/fights', ['npcId' => 'scythe'], $token);
         self::assertResponseStatusCodeSame(404);
     }
 

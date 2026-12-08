@@ -46,7 +46,7 @@ final class AuthTest extends FunctionalTestCase
     {
         UserFactory::createOne(['email' => self::EMAIL]);
 
-        $data = self::data($this->postJson('/api/auth/login', ['email' => self::EMAIL, 'password' => 'zlehaslo123']));
+        $data = self::data($this->postJson('/api/auth/login', ['email' => self::EMAIL, 'password' => 'wrongpass123']));
 
         self::assertResponseStatusCodeSame(401);
         self::assertSame('Invalid credentials.', $data['message'] ?? null);
@@ -55,7 +55,7 @@ final class AuthTest extends FunctionalTestCase
 
     public function testLoginWithUnknownEmailFails(): void
     {
-        $data = self::data($this->postJson('/api/auth/login', ['email' => 'nikt@example.com', 'password' => 'secretpass']));
+        $data = self::data($this->postJson('/api/auth/login', ['email' => 'nobody@example.com', 'password' => 'secretpass']));
 
         self::assertResponseStatusCodeSame(401);
         self::assertSame('Invalid credentials.', $data['message'] ?? null);
@@ -113,7 +113,7 @@ final class AuthTest extends FunctionalTestCase
 
     public function testRefreshWithInvalidTokenFails(): void
     {
-        $data = self::data($this->postJson('/api/auth/refresh', [self::REFRESH_COOKIE => 'nie-ma-takiego-tokena']));
+        $data = self::data($this->postJson('/api/auth/refresh', [self::REFRESH_COOKIE => 'no-such-token']));
 
         self::assertResponseStatusCodeSame(401);
         self::assertSame('JWT Refresh Token Not Found', $data['message'] ?? null);

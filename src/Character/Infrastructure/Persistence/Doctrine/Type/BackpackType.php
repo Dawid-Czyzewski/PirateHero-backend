@@ -24,9 +24,9 @@ final class BackpackType extends JsonType
 
     public function convertToPHPValue(mixed $value, AbstractPlatform $platform): Backpack
     {
-        /** @var list<array{id: string, slot: string, tier: int, level: int}>|null $items */
-        $items = parent::convertToPHPValue($value, $platform);
+        /** @var list<array{id: string, slot: string, tier: int, level: int}|null>|null $places */
+        $places = parent::convertToPHPValue($value, $platform);
 
-        return Backpack::fromArray($items ?? []);
+        return Backpack::fromArray($places ?? []);
     }
 }

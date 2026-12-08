@@ -18,7 +18,7 @@ final class PlainPasswordTest extends TestCase
     public static function validPasswords(): iterable
     {
         yield '8 chars (min)' => ['12345678'];
-        yield 'spaces are kept' => [' tajne haslo '];
+        yield 'spaces are kept' => [' secret phrase '];
         yield 'max length' => [str_repeat('a', PlainPassword::MAX_LENGTH)];
     }
 
@@ -35,7 +35,7 @@ final class PlainPasswordTest extends TestCase
     {
         yield 'empty' => [''];
         yield '7 chars' => ['1234567'];
-        yield '7 multibyte chars' => ['żółćżół'];
+        yield '7 multibyte chars' => ['éèêëéèê'];
         yield 'too long' => [str_repeat('a', PlainPassword::MAX_LENGTH + 1)];
     }
 

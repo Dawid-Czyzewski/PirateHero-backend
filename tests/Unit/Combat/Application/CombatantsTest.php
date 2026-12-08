@@ -25,10 +25,10 @@ final class CombatantsTest extends TestCase
         ScriptedShop::stock($character);
         foreach ([ScriptedShop::GLOVES, ScriptedShop::SHORTS] as $itemId) {
             $character->buy($itemId);
-            $character->equip($itemId);
+            $character->equip(0);
         }
 
-        $fighter = Combatants::fighterOf($character, 'Cebulak');
+        $fighter = Combatants::fighterOf($character, 'Brawler');
 
         self::assertSame(2, $fighter->strength());
         self::assertSame(2, $fighter->endurance());

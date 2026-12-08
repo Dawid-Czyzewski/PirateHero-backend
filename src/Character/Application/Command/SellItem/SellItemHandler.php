@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Character\Application\Command\SellItem;
 
+use App\Character\Domain\Exception\BackpackPlaceOutOfRange;
 use App\Character\Domain\Exception\CharacterNotFound;
 use App\Character\Domain\Exception\ItemNotInBackpack;
 use App\Character\Domain\Exception\SlotEmpty;
@@ -20,6 +21,7 @@ final readonly class SellItemHandler
      * @throws CharacterNotFound
      * @throws ItemNotInBackpack
      * @throws SlotEmpty
+     * @throws BackpackPlaceOutOfRange
      */
     public function __invoke(SellItemCommand $command): int
     {

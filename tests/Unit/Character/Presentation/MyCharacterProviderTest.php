@@ -37,7 +37,7 @@ final class MyCharacterProviderTest extends TestCase
         $resource = $this->provider($characters, self::USER_ID)->provide(new Get());
 
         self::assertSame(self::CHARACTER_ID, $resource->id);
-        self::assertSame('Cebulak', $resource->nick);
+        self::assertSame('Brawler', $resource->nick);
         self::assertSame(7, $resource->appearance->beard);
         self::assertSame(10, $resource->wallet->goldTeeth);
     }
@@ -61,7 +61,7 @@ final class MyCharacterProviderTest extends TestCase
     {
         return new MyCharacterProvider(
             new FixedCurrentUser(null === $userId ? null : UserId::fromString($userId)),
-            new GetMyCharacterHandler($characters, new InMemoryPlayerNicks([self::USER_ID => 'Cebulak']), new MockClock(new \DateTimeImmutable('2026-11-19 12:00:00'))),
+            new GetMyCharacterHandler($characters, new InMemoryPlayerNicks([self::USER_ID => 'Brawler']), new MockClock(new \DateTimeImmutable('2026-11-19 12:00:00'))),
         );
     }
 }

@@ -11,6 +11,8 @@ use App\Character\Application\Command\BuyItem\BuyItemHandler;
 use App\Character\Application\Query\GetMyCharacter\GetMyCharacterHandler;
 use App\Character\Application\Query\GetMyCharacter\GetMyCharacterQuery;
 use App\Character\Domain\Exception\BackpackFull;
+use App\Character\Domain\Exception\BackpackPlaceOccupied;
+use App\Character\Domain\Exception\BackpackPlaceOutOfRange;
 use App\Character\Domain\Exception\CharacterNotFound;
 use App\Character\Domain\Exception\InsufficientOnions;
 use App\Character\Domain\Exception\ItemNotFound;
@@ -38,7 +40,7 @@ final readonly class BuyItemProcessor implements ProcessorInterface
 
         try {
             ($this->handler)(new BuyItemCommand($userId, $data->itemId(), $data->target()));
-        } catch (CharacterNotFound|ItemNotFound|InsufficientOnions|BackpackFull|SlotMismatch $error) {
+        } catch (CharacterNotFound|ItemNotFound|InsufficientOnions|BackpackFull|BackpackPlaceOccupied|BackpackPlaceOutOfRange|SlotMismatch $error) {
             throw ItemHttpErrors::of($error);
         }
 

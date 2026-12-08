@@ -17,11 +17,11 @@ final class IdentityPlayerNicksTest extends TestCase
     public function testReturnsNickOfRegisteredUser(): void
     {
         $users = new InMemoryUserRepository();
-        $users->save(UserMother::create(nick: 'Cebulak'));
+        $users->save(UserMother::create(nick: 'Brawler'));
 
         $nick = (new IdentityPlayerNicks(new GetUserHandler($users)))->nickOf(UserId::fromString(UserMother::ID));
 
-        self::assertSame('Cebulak', $nick);
+        self::assertSame('Brawler', $nick);
     }
 
     public function testFailsForUnknownUser(): void

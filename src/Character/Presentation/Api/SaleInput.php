@@ -42,7 +42,7 @@ final class SaleInput
         $slot = $this->source['slot'] ?? null;
 
         return match (true) {
-            self::BACKPACK === $type && \is_int($index) && $index >= 0 => ItemSource::backpack($index),
+            self::BACKPACK === $type && BackpackIndex::isValid($index) => ItemSource::backpack($index),
             self::SLOT === $type && \is_string($slot) && null !== Slot::tryFrom($slot) => ItemSource::slot(Slot::from($slot)),
             default => null,
         };

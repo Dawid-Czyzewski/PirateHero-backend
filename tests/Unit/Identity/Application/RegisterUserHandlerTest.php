@@ -28,12 +28,12 @@ final class RegisterUserHandlerTest extends TestCase
 
     public function testRegistersUser(): void
     {
-        $id = ($this->handler)(new RegisterUserCommand(' Player@Example.com ', ' Cebulak ', 'secretpass'));
+        $id = ($this->handler)(new RegisterUserCommand(' Player@Example.com ', ' Brawler ', 'secretpass'));
 
         $user = $this->users->ofId($id);
         self::assertInstanceOf(User::class, $user);
         self::assertSame('player@example.com', $user->email()->toString());
-        self::assertSame('Cebulak', $user->nick()->toString());
+        self::assertSame('Brawler', $user->nick()->toString());
         self::assertSame('hashed:secretpass', $user->password()->toString());
         self::assertEquals(new \DateTimeImmutable('2026-11-03 20:00:00'), $user->createdAt());
     }
@@ -42,27 +42,27 @@ final class RegisterUserHandlerTest extends TestCase
     {
         $this->users->save(UserMother::create('player@example.com', 'Other'));
 
-        $this->expectConflicts(['email'], new RegisterUserCommand('PLAYER@example.com', 'Cebulak', 'secretpass'));
+        $this->expectConflicts(['email'], new RegisterUserCommand('PLAYER@example.com', 'Brawler', 'secretpass'));
     }
 
     public function testRejectsTakenNick(): void
     {
-        $this->users->save(UserMother::create('other@example.com', 'Cebulak'));
+        $this->users->save(UserMother::create('other@example.com', 'Brawler'));
 
-        $this->expectConflicts(['nick'], new RegisterUserCommand('player@example.com', 'Cebulak', 'secretpass'));
+        $this->expectConflicts(['nick'], new RegisterUserCommand('player@example.com', 'Brawler', 'secretpass'));
     }
 
     public function testReportsBothConflictsAtOnce(): void
     {
-        $this->users->save(UserMother::create('player@example.com', 'Cebulak'));
+        $this->users->save(UserMother::create('player@example.com', 'Brawler'));
 
-        $this->expectConflicts(['email', 'nick'], new RegisterUserCommand('player@example.com', 'Cebulak', 'secretpass'));
+        $this->expectConflicts(['email', 'nick'], new RegisterUserCommand('player@example.com', 'Brawler', 'secretpass'));
     }
 
     public function testRejectsInvalidDataWithoutSaving(): void
     {
         try {
-            ($this->handler)(new RegisterUserCommand('player@example.com', 'Cebulak', 'krotkie'));
+            ($this->handler)(new RegisterUserCommand('player@example.com', 'Brawler', 'tooshrt'));
             self::fail('Expected InvalidUserData');
         } catch (InvalidUserData $e) {
             self::assertSame('password', $e->field);

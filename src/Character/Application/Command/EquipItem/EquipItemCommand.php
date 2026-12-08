@@ -8,7 +8,7 @@ final readonly class EquipItemCommand
 {
     public function __construct(
         public string $userId,
-        public string $itemId,
+        public int $backpackIndex,
     ) {
     }
 }

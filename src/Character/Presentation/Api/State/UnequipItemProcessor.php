@@ -11,6 +11,8 @@ use App\Character\Application\Command\UnequipItem\UnequipItemHandler;
 use App\Character\Application\Query\GetMyCharacter\GetMyCharacterHandler;
 use App\Character\Application\Query\GetMyCharacter\GetMyCharacterQuery;
 use App\Character\Domain\Exception\BackpackFull;
+use App\Character\Domain\Exception\BackpackPlaceOccupied;
+use App\Character\Domain\Exception\BackpackPlaceOutOfRange;
 use App\Character\Domain\Exception\CharacterNotFound;
 use App\Character\Domain\Exception\SlotEmpty;
 use App\Character\Presentation\Api\CharacterResource;
@@ -35,8 +37,8 @@ final readonly class UnequipItemProcessor implements ProcessorInterface
         $userId = ($this->currentUser->userId() ?? throw new AccessDeniedException())->toString();
 
         try {
-            ($this->handler)(new UnequipItemCommand($userId, $data->slot()));
-        } catch (CharacterNotFound|SlotEmpty|BackpackFull $error) {
+            ($this->handler)(new UnequipItemCommand($userId, $data->slot(), $data->backpackIndex()));
+        } catch (CharacterNotFound|SlotEmpty|BackpackFull|BackpackPlaceOccupied|BackpackPlaceOutOfRange $error) {
             throw ItemHttpErrors::of($error);
         }
 

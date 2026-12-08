@@ -54,9 +54,9 @@ final class DuelHandlerTest extends TestCase
 
         self::assertSame('attacker', $view->result['winner']);
         self::assertTrue($view->result['knockout']);
-        self::assertSame('Cebulak', $view->attacker['name']);
+        self::assertSame('Brawler', $view->attacker['name']);
         self::assertSame(self::DEFENDER_ID, $view->defender['id']);
-        self::assertSame('Rywal', $view->defender['fighter']['name']);
+        self::assertSame('Rival', $view->defender['fighter']['name']);
         self::assertSame(['experience' => 25, 'onions' => 15, 'medals' => 10], $view->reward);
         self::assertSame(['before' => 0, 'after' => 10], $view->medals);
         self::assertSame(1, $view->fightPointCost);
@@ -99,7 +99,7 @@ final class DuelHandlerTest extends TestCase
         foreach ([[$attacker, ScriptedShop::GLOVES], [$defender, ScriptedShop::SHORTS]] as [$character, $itemId]) {
             ScriptedShop::stock($character);
             $character->buy($itemId);
-            $character->equip($itemId);
+            $character->equip(0);
             $this->characters->save($character);
         }
 
@@ -195,7 +195,7 @@ final class DuelHandlerTest extends TestCase
         return new DuelHandler(
             $this->characters,
             $this->duels,
-            new InMemoryPlayerNicks([self::ATTACKER_USER => 'Cebulak', self::DEFENDER_USER => 'Rywal']),
+            new InMemoryPlayerNicks([self::ATTACKER_USER => 'Brawler', self::DEFENDER_USER => 'Rival']),
             new FightEngine(SequenceRandomIntProvider::always(0)),
             new RewardPolicy(),
             $this->clock,

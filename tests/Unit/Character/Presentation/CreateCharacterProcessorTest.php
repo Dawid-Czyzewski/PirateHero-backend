@@ -34,7 +34,7 @@ final class CreateCharacterProcessorTest extends TestCase
     {
         $resource = $this->processor(self::USER_ID)->process($this->input(skin: 4), new Post());
 
-        self::assertSame('Cebulak', $resource->nick);
+        self::assertSame('Brawler', $resource->nick);
         self::assertSame(1, $resource->level);
         self::assertSame(15, $resource->maxHp);
         self::assertSame(1, $resource->stats->endurance->total);
@@ -87,7 +87,7 @@ final class CreateCharacterProcessorTest extends TestCase
         return new CreateCharacterProcessor(
             new FixedCurrentUser(null === $userId ? null : UserId::fromString($userId)),
             new CreateCharacterHandler($this->characters, new MockClock(new \DateTimeImmutable('2026-11-19 12:00:00'))),
-            new GetMyCharacterHandler($this->characters, new InMemoryPlayerNicks([self::USER_ID => 'Cebulak']), new MockClock(new \DateTimeImmutable('2026-11-19 12:00:00'))),
+            new GetMyCharacterHandler($this->characters, new InMemoryPlayerNicks([self::USER_ID => 'Brawler']), new MockClock(new \DateTimeImmutable('2026-11-19 12:00:00'))),
         );
     }
 

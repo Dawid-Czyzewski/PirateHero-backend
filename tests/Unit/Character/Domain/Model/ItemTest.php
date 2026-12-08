@@ -40,7 +40,7 @@ final class ItemTest extends TestCase
         $item = Item::forLevel('1-1', Slot::Shoes, 3, 4);
 
         self::assertSame(Stat::Technique, $item->bonusStat);
-        self::assertSame('Złote buty mistrza', $item->name);
+        self::assertSame(Item::NAMES['shoes'][3], $item->name);
     }
 
     public function testRoundTripsThroughAnArray(): void

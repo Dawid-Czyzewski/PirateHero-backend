@@ -30,28 +30,28 @@ final class ListOpponentsHandlerTest extends TestCase
     protected function setUp(): void
     {
         $this->characters = new InMemoryCharacterRepository();
-        $this->addPlayer(self::PLAYER_USER, 'Cebulak', 0);
+        $this->addPlayer(self::PLAYER_USER, 'Brawler', 0);
     }
 
     public function testListsFiveOtherPlayersClosestInLevelAndNeverTheAsker(): void
     {
         foreach ([0, 100, 300, 600, 1000, 1500, 2100] as $index => $experience) {
-            $this->addPlayer(\sprintf('01a1a31d-3df0-7194-80d3-f04533ff000%d', $index + 1), 'Rywal '.($index + 1), $experience);
+            $this->addPlayer(\sprintf('01a1a31d-3df0-7194-80d3-f04533ff000%d', $index + 1), 'Rival '.($index + 1), $experience);
         }
 
         $opponents = $this->handler()(new ListOpponentsQuery(self::PLAYER_USER));
 
         self::assertSame([1, 2, 3, 4, 5], array_map(static fn (OpponentView $opponent): int => $opponent->level, $opponents));
-        self::assertNotContains('Cebulak', array_map(static fn (OpponentView $opponent): string => $opponent->nick, $opponents));
+        self::assertNotContains('Brawler', array_map(static fn (OpponentView $opponent): string => $opponent->nick, $opponents));
     }
 
     public function testDescribesEachOpponentForTheFrontend(): void
     {
-        $this->addPlayer('01a1a31d-3df0-7194-80d3-f04533ff0001', 'Rywal', 0)->changeMedals(12);
+        $this->addPlayer('01a1a31d-3df0-7194-80d3-f04533ff0001', 'Rival', 0)->changeMedals(12);
 
         [$opponent] = $this->handler()(new ListOpponentsQuery(self::PLAYER_USER));
 
-        self::assertSame('Rywal', $opponent->nick);
+        self::assertSame('Rival', $opponent->nick);
         self::assertSame(1, $opponent->level);
         self::assertSame(12, $opponent->medals);
         self::assertSame(15, $opponent->maxHp);

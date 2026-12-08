@@ -26,14 +26,14 @@ final class MeTest extends FunctionalTestCase
 
     public function testReturnsCurrentUserWithValidToken(): void
     {
-        UserFactory::createOne(['email' => 'player@example.com', 'nick' => 'Cebulak']);
+        UserFactory::createOne(['email' => 'player@example.com', 'nick' => 'Brawler']);
         $tokens = $this->login('player@example.com', UserFactory::DEFAULT_PASSWORD);
 
         $data = self::data($this->getJson('/api/me', $tokens['token']));
 
         self::assertResponseIsSuccessful();
         self::assertSame('player@example.com', $data['email']);
-        self::assertSame('Cebulak', $data['nick']);
+        self::assertSame('Brawler', $data['nick']);
         self::assertArrayNotHasKey('password', $data);
     }
 }

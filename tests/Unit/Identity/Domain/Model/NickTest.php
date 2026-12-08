@@ -13,13 +13,13 @@ final class NickTest extends TestCase
 {
     public function testIsTrimmedButKeepsCase(): void
     {
-        self::assertSame('Cebulak', (new Nick('  Cebulak '))->toString());
+        self::assertSame('Brawler', (new Nick('  Brawler '))->toString());
     }
 
     public function testEqualityIsCaseSensitive(): void
     {
-        self::assertTrue((new Nick('Cebulak'))->equals(new Nick('Cebulak')));
-        self::assertFalse((new Nick('Cebulak'))->equals(new Nick('cebulak')));
+        self::assertTrue((new Nick('Brawler'))->equals(new Nick('Brawler')));
+        self::assertFalse((new Nick('Brawler'))->equals(new Nick('brawler')));
     }
 
     /**
@@ -29,7 +29,7 @@ final class NickTest extends TestCase
     {
         yield '3 chars (min)' => ['abc'];
         yield '16 chars (max)' => [str_repeat('a', 16)];
-        yield 'polish letters count as one char' => ['Żółć'];
+        yield 'accented letters count as one char' => ['Ñoël'];
         yield 'digits and underscore' => ['Freak_2026'];
     }
 

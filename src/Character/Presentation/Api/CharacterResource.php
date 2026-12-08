@@ -21,6 +21,7 @@ use App\Character\Presentation\Api\Output\ItemOutput;
 use App\Character\Presentation\Api\State\BuyItemProcessor;
 use App\Character\Presentation\Api\State\CreateCharacterProcessor;
 use App\Character\Presentation\Api\State\EquipItemProcessor;
+use App\Character\Presentation\Api\State\MoveBackpackItemProcessor;
 use App\Character\Presentation\Api\State\MyCharacterProvider;
 use App\Character\Presentation\Api\State\TrainStatProcessor;
 use App\Character\Presentation\Api\State\UnequipItemProcessor;
@@ -66,11 +67,11 @@ use App\Character\Presentation\Api\State\UnequipItemProcessor;
         new Post(
             uriTemplate: '/me/shop/purchases',
             status: 200,
-            description: 'Buys an item for onions into the backpack (default) or straight into its slot, sending the worn item to the backpack, and returns the updated character.',
+            description: 'Buys an item for onions. Target {"type": "backpack", "index": 0-5} puts it in that backpack place (no index: first free place), {"type": "slot", "slot": ...} wears it and sends the worn item to the first free backpack place.',
             openapi: new OpenApiOperation(responses: [
                 '401' => new OpenApiResponse('Missing or invalid JWT.'),
                 '404' => new OpenApiResponse('Character or item not found.'),
-                '409' => new OpenApiResponse('Not enough onions or the backpack is full.'),
+                '409' => new OpenApiResponse('Not enough onions, the backpack is full or the chosen backpack place is taken.'),
                 '422' => new OpenApiResponse('Invalid body or the item does not fit the target slot.'),
             ]),
             security: "is_granted('ROLE_USER')",
@@ -80,28 +81,43 @@ use App\Character\Presentation\Api\State\UnequipItemProcessor;
         new Post(
             uriTemplate: '/me/equipment/equip',
             status: 200,
-            description: 'Moves an item from the backpack to its slot; the item worn there goes back to the backpack.',
+            description: 'Wears the item from the given backpack place; the item worn in its slot goes back to that same place.',
             openapi: new OpenApiOperation(responses: [
                 '401' => new OpenApiResponse('Missing or invalid JWT.'),
-                '404' => new OpenApiResponse('Character not found, unknown item or item not in the backpack.'),
+                '404' => new OpenApiResponse('Character not found or the backpack place is empty.'),
                 '409' => new OpenApiResponse('Level too low for the item.'),
+                '422' => new OpenApiResponse('Invalid backpack place.'),
             ]),
             security: "is_granted('ROLE_USER')",
-            input: ItemInput::class,
+            input: EquipInput::class,
             processor: EquipItemProcessor::class,
         ),
         new Post(
             uriTemplate: '/me/equipment/unequip',
             status: 200,
-            description: 'Moves the item worn in a slot back to the backpack.',
+            description: 'Moves the item worn in a slot to the given backpack place (default: first free place); an item of the same slot waiting there is worn instead.',
             openapi: new OpenApiOperation(responses: [
                 '401' => new OpenApiResponse('Missing or invalid JWT.'),
                 '404' => new OpenApiResponse('Character not found.'),
-                '409' => new OpenApiResponse('The slot is empty or the backpack is full.'),
+                '409' => new OpenApiResponse('The slot is empty, the backpack is full or the place holds an item of another slot.'),
+                '422' => new OpenApiResponse('Invalid slot or backpack place.'),
             ]),
             security: "is_granted('ROLE_USER')",
             input: UnequipInput::class,
             processor: UnequipItemProcessor::class,
+        ),
+        new Post(
+            uriTemplate: '/me/backpack/moves',
+            status: 200,
+            description: 'Moves an item between backpack places; an item in the target place swaps with it.',
+            openapi: new OpenApiOperation(responses: [
+                '401' => new OpenApiResponse('Missing or invalid JWT.'),
+                '404' => new OpenApiResponse('Character not found or the source place is empty.'),
+                '422' => new OpenApiResponse('Invalid backpack place.'),
+            ]),
+            security: "is_granted('ROLE_USER')",
+            input: BackpackMoveInput::class,
+            processor: MoveBackpackItemProcessor::class,
         ),
     ],
     normalizationContext: ['skip_null_values' => false],
@@ -121,7 +137,7 @@ final class CharacterResource
         public CharacterWallet $wallet,
         public CharacterAppearance $appearance,
         public CharacterEquipment $equipment,
-        /** @var list<ItemOutput> */
+        /** @var list<ItemOutput|null> */
         public array $backpack,
     ) {
     }
@@ -140,7 +156,7 @@ final class CharacterResource
             new CharacterWallet(...$view->wallet),
             new CharacterAppearance(...$view->appearance),
             CharacterEquipment::fromViews($view->equipment),
-            array_map(ItemOutput::fromView(...), $view->backpack),
+            array_map(ItemOutput::fromNullableView(...), $view->backpack),
         );
     }
 }

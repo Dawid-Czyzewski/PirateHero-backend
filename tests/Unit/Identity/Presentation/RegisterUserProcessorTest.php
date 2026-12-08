@@ -34,20 +34,20 @@ final class RegisterUserProcessorTest extends TestCase
 
     public function testReturnsRegisteredUserResource(): void
     {
-        $resource = $this->processor()->process($this->input('player@example.com', 'Cebulak'), new Post());
+        $resource = $this->processor()->process($this->input('player@example.com', 'Brawler'), new Post());
 
         self::assertSame('player@example.com', $resource->email);
-        self::assertSame('Cebulak', $resource->nick);
+        self::assertSame('Brawler', $resource->nick);
         self::assertSame(['ROLE_USER'], $resource->roles);
         self::assertSame(1, $this->users->count());
     }
 
     public function testMapsConflictsToViolationsOnEachField(): void
     {
-        $this->users->save(UserMother::create('player@example.com', 'Cebulak'));
+        $this->users->save(UserMother::create('player@example.com', 'Brawler'));
 
         try {
-            $this->processor()->process($this->input('player@example.com', 'Cebulak'), new Post());
+            $this->processor()->process($this->input('player@example.com', 'Brawler'), new Post());
             self::fail('Expected ValidationException');
         } catch (ValidationException $e) {
             $fields = [];

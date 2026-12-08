@@ -18,7 +18,7 @@ final class MeProviderTest extends TestCase
 {
     public function testReturnsLoggedInUser(): void
     {
-        $user = UserMother::create('player@example.com', 'Cebulak');
+        $user = UserMother::create('player@example.com', 'Brawler');
         $users = new InMemoryUserRepository();
         $users->save($user);
 
@@ -28,7 +28,7 @@ final class MeProviderTest extends TestCase
         $resource = (new MeProvider($security, new GetUserHandler($users)))->provide(new Get());
 
         self::assertSame(UserMother::ID, $resource->id);
-        self::assertSame('Cebulak', $resource->nick);
+        self::assertSame('Brawler', $resource->nick);
     }
 
     public function testDeniesAccessWithoutUser(): void

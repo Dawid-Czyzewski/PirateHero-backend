@@ -20,7 +20,7 @@ final class SecurityUserProviderTest extends TestCase
     protected function setUp(): void
     {
         $this->users = new InMemoryUserRepository();
-        $this->users->save(UserMother::create('player@example.com', 'Cebulak'));
+        $this->users->save(UserMother::create('player@example.com', 'Brawler'));
         $this->provider = new SecurityUserProvider($this->users);
     }
 
@@ -39,8 +39,8 @@ final class SecurityUserProviderTest extends TestCase
      */
     public static function unknownIdentifiers(): iterable
     {
-        yield 'unknown email' => ['nikt@example.com'];
-        yield 'not an email' => ['cebulak'];
+        yield 'unknown email' => ['nobody@example.com'];
+        yield 'not an email' => ['brawler'];
     }
 
     #[DataProvider('unknownIdentifiers')]

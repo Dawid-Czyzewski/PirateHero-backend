@@ -8,7 +8,7 @@ use App\Character\Domain\Exception\InvalidCharacterData;
 
 final readonly class Item
 {
-    private const NAMES = [
+    public const NAMES = [
         'gloves' => [1 => 'Bandaże bokserskie', 2 => 'Czerwone rękawice treningowe', 3 => 'Złote rękawice czempiona'],
         'shorts' => [1 => 'Dresowe spodenki', 2 => 'Spodenki z lampasem', 3 => 'Szorty czempiona'],
         'shoes' => [1 => 'Stare tenisówki', 2 => 'Buty bokserskie', 3 => 'Złote buty mistrza'],

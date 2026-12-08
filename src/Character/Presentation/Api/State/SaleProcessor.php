@@ -10,6 +10,7 @@ use App\Character\Application\Command\SellItem\SellItemCommand;
 use App\Character\Application\Command\SellItem\SellItemHandler;
 use App\Character\Application\Query\GetMyCharacter\GetMyCharacterHandler;
 use App\Character\Application\Query\GetMyCharacter\GetMyCharacterQuery;
+use App\Character\Domain\Exception\BackpackPlaceOutOfRange;
 use App\Character\Domain\Exception\CharacterNotFound;
 use App\Character\Domain\Exception\ItemNotInBackpack;
 use App\Character\Domain\Exception\SlotEmpty;
@@ -40,11 +41,13 @@ final readonly class SaleProcessor implements ProcessorInterface
         try {
             $earned = ($this->sellItem)(new SellItemCommand($userId, $data->itemSource()));
         } catch (CharacterNotFound) {
-            throw new ConflictHttpException('Najpierw stwórz postać.');
+            throw new ConflictHttpException(ItemHttpErrors::CREATE_CHARACTER_FIRST);
         } catch (ItemNotInBackpack) {
-            throw new NotFoundHttpException('W tym miejscu plecaka nic nie ma.');
+            throw new NotFoundHttpException(ItemHttpErrors::EMPTY_BACKPACK_PLACE);
         } catch (SlotEmpty) {
-            throw new NotFoundHttpException('W tym slocie nic nie masz.');
+            throw new NotFoundHttpException(ItemHttpErrors::EMPTY_SLOT);
+        } catch (BackpackPlaceOutOfRange $error) {
+            throw ItemHttpErrors::of($error);
         }
 
         return new SaleResource(CharacterResource::fromView(($this->getMyCharacter)(new GetMyCharacterQuery($userId))), $earned);

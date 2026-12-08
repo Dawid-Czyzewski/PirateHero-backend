@@ -17,13 +17,13 @@ final class RegisterTest extends FunctionalTestCase
     {
         $data = self::data($this->postJson('/api/auth/register', [
             'email' => 'Player@Example.com',
-            'nick' => 'Cebulak',
+            'nick' => 'Brawler',
             'password' => 'secretpass',
         ]));
 
         self::assertResponseStatusCodeSame(201);
         self::assertSame('player@example.com', $data['email']);
-        self::assertSame('Cebulak', $data['nick']);
+        self::assertSame('Brawler', $data['nick']);
         self::assertSame(['ROLE_USER'], $data['roles']);
         self::assertArrayHasKey('id', $data);
         self::assertArrayHasKey('createdAt', $data);
@@ -40,10 +40,10 @@ final class RegisterTest extends FunctionalTestCase
      */
     public static function invalidPayloads(): iterable
     {
-        yield 'invalid email' => [['email' => 'not-an-email', 'nick' => 'Cebulak', 'password' => 'secretpass'], 'email'];
+        yield 'invalid email' => [['email' => 'not-an-email', 'nick' => 'Brawler', 'password' => 'secretpass'], 'email'];
         yield 'nick too short' => [['email' => 'a@example.com', 'nick' => 'ab', 'password' => 'secretpass'], 'nick'];
         yield 'nick too long' => [['email' => 'a@example.com', 'nick' => str_repeat('a', 17), 'password' => 'secretpass'], 'nick'];
-        yield 'password too short' => [['email' => 'a@example.com', 'nick' => 'Cebulak', 'password' => 'krotkie'], 'password'];
+        yield 'password too short' => [['email' => 'a@example.com', 'nick' => 'Brawler', 'password' => 'tooshrt'], 'password'];
     }
 
     /**
@@ -60,9 +60,9 @@ final class RegisterTest extends FunctionalTestCase
 
     public function testRejectsTakenEmailAndNick(): void
     {
-        UserFactory::createOne(['email' => 'zajety@example.com', 'nick' => 'Zajety']);
+        UserFactory::createOne(['email' => 'taken@example.com', 'nick' => 'Taken']);
 
-        $response = $this->postJson('/api/auth/register', ['email' => 'zajety@example.com', 'nick' => 'Zajety', 'password' => 'secretpass']);
+        $response = $this->postJson('/api/auth/register', ['email' => 'taken@example.com', 'nick' => 'Taken', 'password' => 'secretpass']);
 
         self::assertResponseStatusCodeSame(422);
         $fields = self::violatedFields($response);
@@ -84,7 +84,7 @@ final class RegisterTest extends FunctionalTestCase
 
     public function testValidationErrorsAreInEnglish(): void
     {
-        $response = $this->postJson('/api/auth/register', ['email' => 'not-an-email', 'nick' => 'ab', 'password' => 'krotkie']);
+        $response = $this->postJson('/api/auth/register', ['email' => 'not-an-email', 'nick' => 'ab', 'password' => 'tooshrt']);
 
         self::assertResponseStatusCodeSame(422);
         self::assertSame([
@@ -96,9 +96,9 @@ final class RegisterTest extends FunctionalTestCase
 
     public function testConflictErrorsAreInEnglish(): void
     {
-        UserFactory::createOne(['email' => 'zajety@example.com', 'nick' => 'Zajety']);
+        UserFactory::createOne(['email' => 'taken@example.com', 'nick' => 'Taken']);
 
-        $response = $this->postJson('/api/auth/register', ['email' => 'zajety@example.com', 'nick' => 'Zajety', 'password' => 'secretpass']);
+        $response = $this->postJson('/api/auth/register', ['email' => 'taken@example.com', 'nick' => 'Taken', 'password' => 'secretpass']);
 
         self::assertSame([
             'email' => 'This email is already taken.',

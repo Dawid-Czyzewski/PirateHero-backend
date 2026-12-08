@@ -24,6 +24,9 @@ use Symfony\Component\Security\Core\Exception\AccessDeniedException;
  */
 final readonly class DuelProcessor implements ProcessorInterface
 {
+    public const SELF_DUEL = 'Nie możesz walczyć sam ze sobą.';
+    public const NOT_ENOUGH_FIGHT_POINTS = 'Za mało punktów walki: potrzeba %d, masz %d.';
+
     public function __construct(
         private CurrentUser $currentUser,
         private DuelHandler $duel,
@@ -41,9 +44,9 @@ final readonly class DuelProcessor implements ProcessorInterface
         } catch (OpponentNotFound) {
             throw new NotFoundHttpException('Opponent not found.');
         } catch (SelfDuel) {
-            throw new UnprocessableEntityHttpException('Nie możesz walczyć sam ze sobą.');
+            throw new UnprocessableEntityHttpException(self::SELF_DUEL);
         } catch (InsufficientFightPoints $e) {
-            throw new ConflictHttpException(\sprintf('Za mało punktów walki: potrzeba %d, masz %d.', $e->cost, $e->available));
+            throw new ConflictHttpException(\sprintf(self::NOT_ENOUGH_FIGHT_POINTS, $e->cost, $e->available));
         }
     }
 }

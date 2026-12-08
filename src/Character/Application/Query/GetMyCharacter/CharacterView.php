@@ -21,7 +21,7 @@ final readonly class CharacterView
      * @param array{onions: int, goldTeeth: int, reach: int, medals: int}                                                                                                                                                             $wallet
      * @param array{face: int, hair: int, beard: int, skin: int, tattoo: int}                                                                                                                                                         $appearance
      * @param array<string, ItemView|null>                                                                                                                                                                                            $equipment
-     * @param list<ItemView>                                                                                                                                                                                                          $backpack
+     * @param list<ItemView|null>                                                                                                                                                                                                     $backpack
      */
     public function __construct(
         public string $id,
@@ -71,7 +71,7 @@ final readonly class CharacterView
                 'tattoo' => $appearance->tattoo(),
             ],
             self::equipmentOf($character),
-            array_map(ItemView::fromItem(...), $character->backpack()->items()),
+            array_map(ItemView::fromNullableItem(...), $character->backpack()->places()),
         );
     }
 

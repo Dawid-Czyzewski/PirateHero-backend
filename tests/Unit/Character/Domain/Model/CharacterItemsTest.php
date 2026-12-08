@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Unit\Character\Domain\Model;
 
 use App\Character\Domain\Exception\BackpackFull;
+use App\Character\Domain\Exception\BackpackPlaceOccupied;
 use App\Character\Domain\Exception\InsufficientGoldTeeth;
 use App\Character\Domain\Exception\InsufficientOnions;
 use App\Character\Domain\Exception\ItemNotFound;
@@ -17,6 +18,7 @@ use App\Character\Domain\Model\CharacterId;
 use App\Character\Domain\Model\InventoryBalance;
 use App\Character\Domain\Model\Item;
 use App\Character\Domain\Model\ItemSource;
+use App\Character\Domain\Model\ItemTarget;
 use App\Character\Domain\Model\Slot;
 use App\Character\Domain\Model\Stat;
 use App\Shared\Domain\Model\UserId;
@@ -149,7 +151,7 @@ final class CharacterItemsTest extends TestCase
     {
         $character = self::stocked();
 
-        $character->buy(ScriptedShop::GLOVES, Slot::Gloves);
+        $character->buy(ScriptedShop::GLOVES, ItemTarget::slot(Slot::Gloves));
 
         self::assertSame(ScriptedShop::GLOVES, $character->equipment()->itemIn(Slot::Gloves)?->id);
         self::assertSame([], $character->backpack()->items());
@@ -160,7 +162,7 @@ final class CharacterItemsTest extends TestCase
     {
         $character = self::wearing(ScriptedShop::GLOVES);
 
-        $character->buy(ScriptedShop::RARE_GLOVES, Slot::Gloves);
+        $character->buy(ScriptedShop::RARE_GLOVES, ItemTarget::slot(Slot::Gloves));
 
         self::assertSame(ScriptedShop::RARE_GLOVES, $character->equipment()->itemIn(Slot::Gloves)?->id);
         self::assertSame([ScriptedShop::GLOVES], self::ids($character->backpack()->items()));
@@ -171,12 +173,12 @@ final class CharacterItemsTest extends TestCase
     {
         $character = self::withFullBackpack();
         $character->earnOnions(100);
-        $character->equip('1-7');
+        $character->equip(4);
         $character->buy('1-9');
         $onions = $character->wallet()->onions();
 
         try {
-            $character->buy(ScriptedShop::RARE_GLOVES, Slot::Gloves);
+            $character->buy(ScriptedShop::RARE_GLOVES, ItemTarget::slot(Slot::Gloves));
             self::fail('Expected a full backpack.');
         } catch (BackpackFull) {
         }
@@ -190,7 +192,7 @@ final class CharacterItemsTest extends TestCase
     {
         $this->expectException(SlotMismatch::class);
 
-        self::stocked()->buy(ScriptedShop::GLOVES, Slot::Shoes);
+        self::stocked()->buy(ScriptedShop::GLOVES, ItemTarget::slot(Slot::Shoes));
     }
 
     public function testSellsABackpackItemForAQuarterOfItsPrice(): void
@@ -203,7 +205,7 @@ final class CharacterItemsTest extends TestCase
 
         self::assertSame(10, $earned);
         self::assertSame(45 + 10, $character->wallet()->onions());
-        self::assertSame([ScriptedShop::GLOVES], self::ids($character->backpack()->items()));
+        self::assertSame([null, ScriptedShop::GLOVES, null, null, null, null], self::places($character));
     }
 
     public function testSellsAWornItemAndDropsItsBonus(): void
@@ -239,18 +241,18 @@ final class CharacterItemsTest extends TestCase
         $character->buy(ScriptedShop::RARE_GLOVES);
         $character->buy(ScriptedShop::SHOES);
 
-        $character->equip(ScriptedShop::GLOVES);
-        $character->equip(ScriptedShop::RARE_GLOVES);
+        $character->equip(0);
+        $character->equip(1);
 
         self::assertSame(ScriptedShop::RARE_GLOVES, $character->equipment()->itemIn(Slot::Gloves)?->id);
-        self::assertSame([ScriptedShop::SHOES, ScriptedShop::GLOVES], self::ids($character->backpack()->items()));
+        self::assertSame([null, ScriptedShop::GLOVES, ScriptedShop::SHOES, null, null, null], self::places($character));
     }
 
     public function testRefusesAnItemThatIsNotInTheBackpack(): void
     {
         $this->expectException(ItemNotInBackpack::class);
 
-        self::stocked()->equip(ScriptedShop::GLOVES);
+        self::stocked()->equip(0);
     }
 
     public function testUnequippingReturnsTheItemToTheBackpack(): void
@@ -273,7 +275,7 @@ final class CharacterItemsTest extends TestCase
     public function testRefusesToUnequipIntoAFullBackpack(): void
     {
         $character = self::withFullBackpack();
-        $character->equip(ScriptedShop::SHORTS);
+        $character->equip(1);
         $character->earnOnions(15);
         $character->buy('1-9');
 
@@ -295,12 +297,101 @@ final class CharacterItemsTest extends TestCase
         self::assertSame(3 * 10 + 1 * 5, $character->maxHp());
     }
 
+    public function testBuysIntoTheChosenBackpackPlace(): void
+    {
+        $character = self::stocked();
+
+        $character->buy(ScriptedShop::GLOVES, ItemTarget::backpack(4));
+        $character->buy(ScriptedShop::SHOES);
+
+        self::assertSame([ScriptedShop::SHOES, null, null, null, ScriptedShop::GLOVES, null], self::places($character));
+    }
+
+    public function testRefusesToBuyIntoATakenBackpackPlaceAndKeepsEverything(): void
+    {
+        $character = self::stocked();
+        $character->buy(ScriptedShop::GLOVES, ItemTarget::backpack(2));
+
+        try {
+            $character->buy(ScriptedShop::SHOES, ItemTarget::backpack(2));
+            self::fail('Expected the place to be taken.');
+        } catch (BackpackPlaceOccupied $e) {
+            self::assertSame(2, $e->index);
+        }
+
+        self::assertSame([null, null, ScriptedShop::GLOVES, null, null, null], self::places($character));
+        self::assertSame(85, $character->wallet()->onions());
+        self::assertSame(ScriptedShop::SHOES, $character->shopOffer()->tiles()[2]?->id);
+    }
+
+    public function testEquippingSendsTheWornItemBackToTheSamePlace(): void
+    {
+        $character = self::wearing(ScriptedShop::GLOVES);
+        $character->buy(ScriptedShop::SHOES, ItemTarget::backpack(0));
+        $character->buy(ScriptedShop::RARE_GLOVES, ItemTarget::backpack(3));
+
+        $character->equip(3);
+
+        self::assertSame(ScriptedShop::RARE_GLOVES, $character->equipment()->itemIn(Slot::Gloves)?->id);
+        self::assertSame([ScriptedShop::SHOES, null, null, ScriptedShop::GLOVES, null, null], self::places($character));
+    }
+
+    public function testUnequipsIntoTheChosenEmptyPlace(): void
+    {
+        $character = self::wearing(ScriptedShop::SHORTS);
+
+        $character->unequip(Slot::Shorts, 5);
+
+        self::assertNull($character->equipment()->itemIn(Slot::Shorts));
+        self::assertSame([null, null, null, null, null, ScriptedShop::SHORTS], self::places($character));
+    }
+
+    public function testUnequippingOntoAnItemOfTheSameSlotSwapsThem(): void
+    {
+        $character = self::wearing(ScriptedShop::GLOVES);
+        $character->buy(ScriptedShop::RARE_GLOVES, ItemTarget::backpack(2));
+
+        $character->unequip(Slot::Gloves, 2);
+
+        self::assertSame(ScriptedShop::RARE_GLOVES, $character->equipment()->itemIn(Slot::Gloves)?->id);
+        self::assertSame([null, null, ScriptedShop::GLOVES, null, null, null], self::places($character));
+    }
+
+    public function testRefusesToUnequipOntoAnItemOfAnotherSlot(): void
+    {
+        $character = self::wearing(ScriptedShop::GLOVES);
+        $character->buy(ScriptedShop::SHOES, ItemTarget::backpack(1));
+
+        try {
+            $character->unequip(Slot::Gloves, 1);
+            self::fail('Expected the place to be taken.');
+        } catch (BackpackPlaceOccupied $e) {
+            self::assertSame(1, $e->index);
+        }
+
+        self::assertSame(ScriptedShop::GLOVES, $character->equipment()->itemIn(Slot::Gloves)?->id);
+        self::assertSame([null, ScriptedShop::SHOES, null, null, null, null], self::places($character));
+    }
+
+    public function testMovesItemsInsideTheBackpack(): void
+    {
+        $character = self::stocked();
+        $character->buy(ScriptedShop::GLOVES);
+        $character->buy(ScriptedShop::SHOES);
+
+        $character->moveInBackpack(0, 3);
+        $character->moveInBackpack(1, 3);
+
+        self::assertSame([null, ScriptedShop::GLOVES, null, ScriptedShop::SHOES, null, null], self::places($character));
+    }
+
     private static function wearing(string ...$itemIds): Character
     {
         $character = self::stocked();
         foreach ($itemIds as $itemId) {
+            $place = $character->backpack()->firstFreePlace();
             $character->buy($itemId);
-            $character->equip($itemId);
+            $character->equip($place);
         }
 
         return $character;
@@ -337,6 +428,14 @@ final class CharacterItemsTest extends TestCase
     private static function now(): \DateTimeImmutable
     {
         return new \DateTimeImmutable(self::NOW);
+    }
+
+    /**
+     * @return list<string|null>
+     */
+    private static function places(Character $character): array
+    {
+        return array_map(static fn (?Item $item): ?string => $item?->id, $character->backpack()->places());
     }
 
     /**

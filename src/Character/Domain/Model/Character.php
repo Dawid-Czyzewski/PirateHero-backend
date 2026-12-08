@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Character\Domain\Model;
 
+use App\Character\Domain\Exception\BackpackPlaceOccupied;
 use App\Character\Domain\Exception\SlotEmpty;
 use App\Character\Domain\Exception\SlotMismatch;
 use App\Shared\Domain\Model\UserId;
@@ -163,28 +164,29 @@ class Character
         $this->shopOffer = $this->shopOffer->restocked($this->level->value(), $random, $free ? $now : null);
     }
 
-    public function buy(string $itemId, ?Slot $target = null): void
+    public function buy(string $itemId, ?ItemTarget $target = null): void
     {
+        $target ??= ItemTarget::backpack();
         $item = $this->shopOffer->item($itemId);
-        if (null !== $target && $target !== $item->slot) {
-            throw SlotMismatch::of($item->slot, $target);
+        if (null !== $target->slot && $target->slot !== $item->slot) {
+            throw SlotMismatch::of($item->slot, $target->slot);
         }
         $backpack = $this->backpackAfterBuying($item, $target);
         $this->wallet = $this->wallet->spendOnions($item->price);
 
         $this->backpack = $backpack;
-        if (null !== $target) {
-            $this->equipment = $this->equipment->with($target, $item);
+        if (null !== $target->slot) {
+            $this->equipment = $this->equipment->with($target->slot, $item);
         }
         $this->shopOffer = $this->shopOffer->without($itemId);
     }
 
-    private function backpackAfterBuying(Item $item, ?Slot $target): Backpack
+    private function backpackAfterBuying(Item $item, ItemTarget $target): Backpack
     {
-        if (null === $target) {
-            return $this->backpack->add($item);
+        if (null === $target->slot) {
+            return null === $target->backpackIndex ? $this->backpack->add($item) : $this->backpack->placeAt($target->backpackIndex, $item);
         }
-        $worn = $this->equipment->itemIn($target);
+        $worn = $this->equipment->itemIn($target->slot);
 
         return null === $worn ? $this->backpack : $this->backpack->add($worn);
     }
@@ -196,29 +198,37 @@ class Character
             $this->equipment = $this->equipment->with($source->slot, null);
         } else {
             $item = $this->backpack->itemAt((int) $source->backpackIndex);
-            $this->backpack = $this->backpack->without($item->id);
+            $this->backpack = $this->backpack->takeAt((int) $source->backpackIndex);
         }
         $this->wallet = $this->wallet->earnOnions($item->sellPrice);
 
         return $item->sellPrice;
     }
 
-    public function equip(string $itemId): void
+    public function equip(int $backpackIndex): void
     {
-        $item = $this->backpack->item($itemId);
-        $backpack = $this->backpack->without($itemId);
-        $worn = $this->equipment->itemIn($item->slot);
+        $item = $this->backpack->itemAt($backpackIndex);
 
-        $this->backpack = null === $worn ? $backpack : $backpack->add($worn);
+        $this->backpack = $this->backpack->replacedAt($backpackIndex, $this->equipment->itemIn($item->slot));
         $this->equipment = $this->equipment->with($item->slot, $item);
     }
 
-    public function unequip(Slot $slot): void
+    public function unequip(Slot $slot, ?int $backpackIndex = null): void
     {
         $worn = $this->equipment->itemIn($slot) ?? throw SlotEmpty::of($slot);
+        $index = $backpackIndex ?? $this->backpack->firstFreePlace();
+        $waiting = $this->backpack->at($index);
+        if (null !== $waiting && $waiting->slot !== $slot) {
+            throw BackpackPlaceOccupied::at($index);
+        }
 
-        $this->backpack = $this->backpack->add($worn);
-        $this->equipment = $this->equipment->with($slot, null);
+        $this->backpack = $this->backpack->replacedAt($index, $worn);
+        $this->equipment = $this->equipment->with($slot, $waiting);
+    }
+
+    public function moveInBackpack(int $from, int $to): void
+    {
+        $this->backpack = $this->backpack->move($from, $to);
     }
 
     /**

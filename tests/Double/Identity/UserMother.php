@@ -16,7 +16,7 @@ final class UserMother
 
     public static function create(
         string $email = 'player@example.com',
-        string $nick = 'Cebulak',
+        string $nick = 'Brawler',
         string $id = self::ID,
     ): User {
         return User::register(

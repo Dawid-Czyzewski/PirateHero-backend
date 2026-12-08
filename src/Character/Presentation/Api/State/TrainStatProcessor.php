@@ -23,6 +23,8 @@ use Symfony\Component\Security\Core\Exception\AccessDeniedException;
  */
 final readonly class TrainStatProcessor implements ProcessorInterface
 {
+    public const NOT_ENOUGH_STAMINA = 'Za mało Kondychy na trening: potrzeba %d, masz %d.';
+
     public function __construct(
         private CurrentUser $currentUser,
         private TrainStatHandler $trainStat,
@@ -39,7 +41,7 @@ final readonly class TrainStatProcessor implements ProcessorInterface
         } catch (CharacterNotFound) {
             throw new NotFoundHttpException('Character not found.');
         } catch (InsufficientStamina $e) {
-            throw new ConflictHttpException(\sprintf('Za mało Kondychy na trening: potrzeba %d, masz %d.', $e->cost, $e->available));
+            throw new ConflictHttpException(\sprintf(self::NOT_ENOUGH_STAMINA, $e->cost, $e->available));
         }
 
         return CharacterResource::fromView(($this->getMyCharacter)(new GetMyCharacterQuery($userId)));

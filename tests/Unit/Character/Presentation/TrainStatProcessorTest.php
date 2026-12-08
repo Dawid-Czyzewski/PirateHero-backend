@@ -54,7 +54,7 @@ final class TrainStatProcessorTest extends TestCase
         $this->characters->save($character);
 
         $this->expectException(ConflictHttpException::class);
-        $this->expectExceptionMessage('Za mało Kondychy na trening: potrzeba 10, masz 5.');
+        $this->expectExceptionMessage(\sprintf(TrainStatProcessor::NOT_ENOUGH_STAMINA, 10, 5));
 
         $this->processor(self::USER_ID)->process(self::input('strength'), new Post());
     }
@@ -78,7 +78,7 @@ final class TrainStatProcessorTest extends TestCase
         return new TrainStatProcessor(
             new FixedCurrentUser(null === $userId ? null : UserId::fromString($userId)),
             new TrainStatHandler($this->characters, $this->clock),
-            new GetMyCharacterHandler($this->characters, new InMemoryPlayerNicks([self::USER_ID => 'Cebulak']), $this->clock),
+            new GetMyCharacterHandler($this->characters, new InMemoryPlayerNicks([self::USER_ID => 'Brawler']), $this->clock),
         );
     }
 

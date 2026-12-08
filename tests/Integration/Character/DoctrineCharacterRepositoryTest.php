@@ -7,8 +7,11 @@ namespace App\Tests\Integration\Character;
 use App\Character\Domain\Exception\CharacterAlreadyExists;
 use App\Character\Domain\Model\Appearance;
 use App\Character\Domain\Model\Character;
+use App\Character\Domain\Model\Item;
+use App\Character\Domain\Model\ItemTarget;
 use App\Character\Domain\Repository\CharacterRepository;
 use App\Shared\Domain\Model\UserId;
+use App\Tests\Double\Character\ScriptedShop;
 use App\Tests\Factory\UserFactory;
 use Doctrine\DBAL\Exception\ForeignKeyConstraintViolationException;
 use Doctrine\ORM\EntityManagerInterface;
@@ -99,6 +102,28 @@ final class DoctrineCharacterRepositoryTest extends KernelTestCase
         self::assertSame(72, $found->stamina()->current(new \DateTimeImmutable('2026-11-19 12:16:00')));
     }
 
+    public function testKeepsBackpackPlacesAndHolesAfterReload(): void
+    {
+        $character = Character::create($this->characters->nextIdentity(), $this->existingUserId(), new Appearance(0, 0, 0, 0, 0), new \DateTimeImmutable('2026-11-19 12:00:00'));
+        ScriptedShop::stock($character);
+        $character->buy(ScriptedShop::GLOVES, ItemTarget::backpack(4));
+        $character->buy(ScriptedShop::SHOES, ItemTarget::backpack(1));
+        $this->characters->save($character);
+        $this->entityManager->clear();
+
+        $found = $this->characters->ofId($character->id());
+        self::assertInstanceOf(Character::class, $found);
+        self::assertSame([null, ScriptedShop::SHOES, null, null, ScriptedShop::GLOVES, null], self::places($found));
+
+        $found->moveInBackpack(4, 0);
+        $this->characters->save($found);
+        $this->entityManager->clear();
+
+        $moved = $this->characters->ofId($character->id());
+        self::assertInstanceOf(Character::class, $moved);
+        self::assertSame([ScriptedShop::GLOVES, ScriptedShop::SHOES, null, null, null, null], self::places($moved));
+    }
+
     public function testFindsCharacterByOwner(): void
     {
         $userId = $this->existingUserId();
@@ -155,6 +180,14 @@ final class DoctrineCharacterRepositoryTest extends KernelTestCase
         $this->entityManager->clear();
 
         self::assertNull($this->characters->ofId($character->id()));
+    }
+
+    /**
+     * @return list<string|null>
+     */
+    private static function places(Character $character): array
+    {
+        return array_map(static fn (?Item $item): ?string => $item?->id, $character->backpack()->places());
     }
 
     private function existingUserId(): UserId

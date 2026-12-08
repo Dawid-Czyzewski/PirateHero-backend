@@ -13,11 +13,11 @@ final class UserTest extends TestCase
 {
     public function testRegisterSetsAllData(): void
     {
-        $user = UserMother::create('player@example.com', 'Cebulak');
+        $user = UserMother::create('player@example.com', 'Brawler');
 
         self::assertSame(UserMother::ID, $user->id()->toString());
         self::assertSame('player@example.com', $user->email()->toString());
-        self::assertSame('Cebulak', $user->nick()->toString());
+        self::assertSame('Brawler', $user->nick()->toString());
         self::assertSame('hashed:secretpass', $user->password()->toString());
         self::assertEquals(new \DateTimeImmutable('2026-11-03 12:00:00'), $user->createdAt());
     }
@@ -42,8 +42,8 @@ final class UserTest extends TestCase
     {
         $user = UserMother::create();
 
-        $user->changePassword(new HashedPassword('hashed:nowehaslo'));
+        $user->changePassword(new HashedPassword('hashed:newpassword'));
 
-        self::assertSame('hashed:nowehaslo', $user->password()->toString());
+        self::assertSame('hashed:newpassword', $user->password()->toString());
     }
 }
