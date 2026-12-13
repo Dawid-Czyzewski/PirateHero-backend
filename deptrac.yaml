@@ -18,6 +18,10 @@ deptrac:
       collectors:
         - type: directory
           value: src/Combat/Domain/.*
+    - name: QuestDomain
+      collectors:
+        - type: directory
+          value: src/Quest/Domain/.*
     - name: Application
       collectors:
         - type: directory
@@ -46,17 +50,21 @@ deptrac:
       - SharedDomain
     CombatDomain:
       - SharedDomain
+    QuestDomain:
+      - SharedDomain
     Application:
       - SharedDomain
       - IdentityDomain
       - CharacterDomain
       - CombatDomain
+      - QuestDomain
       - Psr
     Infrastructure:
       - SharedDomain
       - IdentityDomain
       - CharacterDomain
       - CombatDomain
+      - QuestDomain
       - Application
       - Framework
       - Psr
@@ -65,6 +73,7 @@ deptrac:
       - IdentityDomain
       - CharacterDomain
       - CombatDomain
+      - QuestDomain
       - Application
       - Infrastructure
       - Framework

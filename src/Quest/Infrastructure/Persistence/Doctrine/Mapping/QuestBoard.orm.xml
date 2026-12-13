@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<doctrine-mapping xmlns="http://doctrine-project.org/schemas/orm/doctrine-mapping"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  xsi:schemaLocation="http://doctrine-project.org/schemas/orm/doctrine-mapping
+                    https://www.doctrine-project.org/schemas/orm/doctrine-mapping.xsd">
+
+    <entity name="App\Quest\Domain\Model\QuestBoard" table="quest_boards">
+        <id name="id" type="quest_board_id" column="id"/>
+
+        <field name="offers" type="quest_offers" column="offers"/>
+        <field name="active" type="active_quest" column="active" nullable="true"/>
+    </entity>
+</doctrine-mapping>

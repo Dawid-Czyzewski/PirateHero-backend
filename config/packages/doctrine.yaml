@@ -9,6 +9,9 @@ doctrine:
             shop_offer: App\Character\Infrastructure\Persistence\Doctrine\Type\ShopOfferType
             duel_id: App\Combat\Infrastructure\Persistence\Doctrine\Type\DuelIdType
             combatant_id: App\Combat\Infrastructure\Persistence\Doctrine\Type\CombatantIdType
+            quest_board_id: App\Quest\Infrastructure\Persistence\Doctrine\Type\QuestBoardIdType
+            quest_offers: App\Quest\Infrastructure\Persistence\Doctrine\Type\QuestOffersType
+            active_quest: App\Quest\Infrastructure\Persistence\Doctrine\Type\ActiveQuestType
             email: App\Identity\Infrastructure\Persistence\Doctrine\Type\EmailType
             nick: App\Identity\Infrastructure\Persistence\Doctrine\Type\NickType
             hashed_password: App\Identity\Infrastructure\Persistence\Doctrine\Type\HashedPasswordType
@@ -52,6 +55,12 @@ doctrine:
                 dir: '%kernel.project_dir%/src/Combat/Infrastructure/Persistence/Doctrine/Mapping'
                 prefix: 'App\Combat\Domain\Model'
                 alias: Combat
+            Quest:
+                type: xml
+                is_bundle: false
+                dir: '%kernel.project_dir%/src/Quest/Infrastructure/Persistence/Doctrine/Mapping'
+                prefix: 'App\Quest\Domain\Model'
+                alias: Quest
         controller_resolver:
             auto_mapping: false
 

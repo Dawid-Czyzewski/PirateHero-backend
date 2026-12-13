@@ -112,6 +112,11 @@ class Character
         $this->wallet = $this->wallet->earnOnions($amount);
     }
 
+    public function spendGoldTeeth(int $amount): void
+    {
+        $this->wallet = $this->wallet->spendGoldTeeth($amount);
+    }
+
     public function changeMedals(int $amount): void
     {
         $this->wallet = $this->wallet->changeMedals($amount);
