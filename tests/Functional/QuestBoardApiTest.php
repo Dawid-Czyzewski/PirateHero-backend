@@ -14,7 +14,7 @@ use App\Shared\Domain\Model\UserId;
 use Symfony\Component\Clock\ClockInterface;
 use Symfony\Component\Clock\Test\ClockSensitiveTrait;
 
-final class QuestApiTest extends FunctionalTestCase
+final class QuestBoardApiTest extends FunctionalTestCase
 {
     use ClockSensitiveTrait;
 
@@ -75,7 +75,7 @@ final class QuestApiTest extends FunctionalTestCase
         $board = self::data($this->postJson('/api/me/quests/start', ['offerId' => $offerId], $token));
 
         self::assertResponseIsSuccessful();
-        self::assertSame([], $board['offers']);
+        self::assertCount(3, $board['offers']);
         self::assertSame($offerId, $board['active']['id']);
         self::assertSame(600, $board['active']['remainingSeconds']);
         self::assertSame(600, strtotime($board['active']['endsAt']) - strtotime($board['active']['startedAt']));

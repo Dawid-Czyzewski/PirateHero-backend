@@ -50,7 +50,7 @@ final class QuestBoardTest extends TestCase
         self::assertSame(QuestCatalog::ofLength(QuestLength::Long)[3]->key, $offers[2]->templateKey);
     }
 
-    public function testStartingSetsServerTimesAndHidesOtherOffers(): void
+    public function testStartingSetsServerTimesAndKeepsTheOffersOnTheBoard(): void
     {
         $board = $this->board();
 
@@ -61,7 +61,7 @@ final class QuestBoardTest extends TestCase
         self::assertEquals($this->now->modify('+600 seconds'), $active->endsAt);
         self::assertSame(600, $active->remainingSeconds($this->now));
         self::assertSame($active, $board->active());
-        self::assertSame([], $board->offers()->all());
+        self::assertCount(3, $board->offers()->all());
         self::assertFalse($board->canReroll());
     }
 
@@ -125,6 +125,7 @@ final class QuestBoardTest extends TestCase
 
         self::assertEquals(QuestReward::forLevel(10, QuestLength::Short), $reward);
         self::assertNull($board->active());
+        self::assertSame([], $board->offers()->all());
         self::assertTrue($board->canReroll());
     }
 
@@ -159,7 +160,7 @@ final class QuestBoardTest extends TestCase
 
         $board->start('2-1', $this->now, 1.0);
         $board->restockIfStale(3, SequenceRandomIntProvider::always(0));
-        self::assertSame([], $board->offers()->all());
+        self::assertSame(2, $board->offers()->level());
     }
 
     public function testRerollRollsNewOffers(): void

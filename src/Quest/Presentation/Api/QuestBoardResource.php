@@ -30,7 +30,7 @@ use App\Quest\Presentation\Api\State\StartQuestProcessor;
         new Post(
             uriTemplate: '/me/quests/start',
             status: 200,
-            description: 'Starts one of the offered quests; it ends after its duration measured by the server clock and costs neither stamina nor fight points.',
+            description: 'Starts one of the offered quests; it ends after its duration measured by the server clock and costs neither stamina nor fight points. The other offers stay on the board until the quest is claimed.',
             openapi: new OpenApiOperation(responses: [
                 '401' => new OpenApiResponse('Missing or invalid JWT.'),
                 '404' => new OpenApiResponse('Character or offer not found (codes character_not_found, quest_offer_not_found).'),

@@ -49,7 +49,6 @@ class QuestBoard
     {
         $this->assertIdle();
         $this->active = ActiveQuest::start($this->offers->offer($offerId), $now, $durationScale);
-        $this->offers = $this->offers->cleared();
 
         return $this->active;
     }
@@ -61,6 +60,7 @@ class QuestBoard
             throw QuestStillInProgress::endingIn($active->remainingSeconds($now));
         }
         $this->active = null;
+        $this->offers = $this->offers->cleared();
 
         return $active->offer->reward;
     }

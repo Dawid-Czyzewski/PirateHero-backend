@@ -77,7 +77,7 @@ final class QuestHandlersTest extends TestCase
     {
         $view = $this->startHandler()(new StartQuestCommand(self::USER_ID, '1-2'));
 
-        self::assertSame([], $view->offers);
+        self::assertSame(['1-1', '1-2', '1-3'], array_column($view->offers, 'id'));
         self::assertNotNull($view->active);
         self::assertSame('1-2', $view->active['id']);
         self::assertSame('2026-12-13T12:00:00+00:00', $view->active['startedAt']);
