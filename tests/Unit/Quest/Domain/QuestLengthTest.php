@@ -9,10 +9,10 @@ use PHPUnit\Framework\TestCase;
 
 final class QuestLengthTest extends TestCase
 {
-    public function testBaseDurationsAreTwoTenAndThirtyMinutes(): void
+    public function testBaseDurationsAreFiveFifteenAndThirtyMinutes(): void
     {
-        self::assertSame(120, QuestLength::Short->baseSeconds());
-        self::assertSame(600, QuestLength::Medium->baseSeconds());
+        self::assertSame(300, QuestLength::Short->baseSeconds());
+        self::assertSame(900, QuestLength::Medium->baseSeconds());
         self::assertSame(1800, QuestLength::Long->baseSeconds());
     }
 
@@ -20,7 +20,12 @@ final class QuestLengthTest extends TestCase
     {
         self::assertSame(1800, QuestLength::Long->scaledSeconds(1.0));
         self::assertSame(18, QuestLength::Long->scaledSeconds(0.01));
-        self::assertSame(6, QuestLength::Medium->scaledSeconds(0.01));
+        self::assertSame(9, QuestLength::Medium->scaledSeconds(0.01));
+    }
+
+    public function testLongerQuestsCostMoreEnergy(): void
+    {
+        self::assertSame([5, 10, 20], array_map(static fn (QuestLength $length): int => $length->energyCost(), QuestLength::cases()));
     }
 
     public function testScaledQuestLastsAtLeastOneSecond(): void

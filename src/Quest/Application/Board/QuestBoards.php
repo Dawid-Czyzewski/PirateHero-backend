@@ -9,6 +9,7 @@ use App\Character\Domain\Repository\CharacterRepository;
 use App\Quest\Domain\Model\QuestBoard;
 use App\Quest\Domain\Model\QuestBoardId;
 use App\Quest\Domain\Repository\QuestBoardRepository;
+use App\Quest\Domain\Service\QuestItemGenerator;
 use App\Shared\Domain\Model\UserId;
 use App\Shared\Domain\Random\RandomIntProvider;
 
@@ -17,6 +18,7 @@ final readonly class QuestBoards
     public function __construct(
         private CharacterRepository $characters,
         private QuestBoardRepository $boards,
+        private QuestItemGenerator $items,
         private RandomIntProvider $random,
     ) {
     }
@@ -30,20 +32,15 @@ final readonly class QuestBoards
         $character = $this->characters->ofUserId($user) ?? throw CharacterNotFound::forUser($user);
         $boardId = QuestBoardId::fromString($character->id()->toString());
         $level = $character->level()->value();
-        $board = $this->boards->ofId($boardId) ?? QuestBoard::open($boardId, $level, $this->random);
-        $board->restockIfStale($level, $this->random);
+        $board = $this->boards->ofId($boardId) ?? QuestBoard::open($boardId, $level, $this->items, $this->random);
+        $board->restockIfStale($level, $this->items, $this->random);
 
         return new PlayerQuests($character, $board);
     }
 
     public function restock(PlayerQuests $player): void
     {
-        $player->board->restockIfStale($player->character->level()->value(), $this->random);
-    }
-
-    public function reroll(PlayerQuests $player): void
-    {
-        $player->board->reroll($player->character->level()->value(), $this->random);
+        $player->board->restockIfStale($player->character->level()->value(), $this->items, $this->random);
     }
 
     public function save(PlayerQuests $player): void

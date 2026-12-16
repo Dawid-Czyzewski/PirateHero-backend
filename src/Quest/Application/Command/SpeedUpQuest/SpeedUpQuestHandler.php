@@ -2,18 +2,18 @@
 
 declare(strict_types=1);
 
-namespace App\Quest\Application\Command\RerollQuests;
+namespace App\Quest\Application\Command\SpeedUpQuest;
 
 use App\Character\Domain\Exception\CharacterNotFound;
 use App\Character\Domain\Exception\InsufficientGoldTeeth;
 use App\Quest\Application\Board\QuestBoards;
 use App\Quest\Application\Board\QuestSettings;
 use App\Quest\Application\Query\GetQuestBoard\QuestBoardView;
-use App\Quest\Domain\Exception\QuestAlreadyActive;
-use App\Quest\Domain\Model\QuestBalance;
+use App\Quest\Domain\Exception\NoActiveQuest;
+use App\Quest\Domain\Exception\QuestAlreadyFinished;
 use Psr\Clock\ClockInterface;
 
-final readonly class RerollQuestsHandler
+final readonly class SpeedUpQuestHandler
 {
     public function __construct(
         private QuestBoards $boards,
@@ -24,16 +24,18 @@ final readonly class RerollQuestsHandler
 
     /**
      * @throws CharacterNotFound
-     * @throws QuestAlreadyActive
+     * @throws NoActiveQuest
+     * @throws QuestAlreadyFinished
      * @throws InsufficientGoldTeeth
      */
-    public function __invoke(RerollQuestsCommand $command): QuestBoardView
+    public function __invoke(SpeedUpQuestCommand $command): QuestBoardView
     {
+        $now = $this->clock->now();
         $player = $this->boards->of($command->userId);
-        $this->boards->reroll($player);
-        $player->character->spendGoldTeeth(QuestBalance::REROLL_GOLD_TEETH);
+        $player->character->spendGoldTeeth($player->board->speedUpCost($now));
+        $player->board->speedUp($now);
         $this->boards->save($player);
 
-        return QuestBoardView::fromBoard($player->board, $this->clock->now(), $this->settings->durationScale);
+        return QuestBoardView::of($player, $now, $this->settings->durationScale);
     }
 }

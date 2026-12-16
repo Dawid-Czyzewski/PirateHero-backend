@@ -5,9 +5,13 @@ declare(strict_types=1);
 namespace App\Tests\Functional;
 
 use App\Character\Domain\Model\Character;
+use App\Character\Domain\Model\InventoryBalance;
+use App\Character\Domain\Model\Item;
+use App\Character\Domain\Model\Slot;
 use App\Character\Domain\Repository\CharacterRepository;
 use App\Character\Presentation\Api\State\ItemHttpErrors;
 use App\Quest\Domain\Model\QuestLength;
+use App\Quest\Domain\Model\QuestProfile;
 use App\Quest\Domain\Model\QuestReward;
 use App\Quest\Presentation\Api\Error\QuestHttpErrors;
 use App\Shared\Domain\Model\UserId;
@@ -19,6 +23,10 @@ final class QuestBoardApiTest extends FunctionalTestCase
     use ClockSensitiveTrait;
 
     private const APPEARANCE = ['face' => 3, 'hair' => 1, 'beard' => 7, 'tattoo' => 0, 'skin' => 4];
+
+    private const EXPERIENCE = 0;
+    private const ONIONS = 1;
+    private const ITEM = 2;
 
     private ClockInterface $clock;
 
@@ -46,62 +54,87 @@ final class QuestBoardApiTest extends FunctionalTestCase
         self::assertSame(ItemHttpErrors::CREATE_CHARACTER_FIRST, $data['detail'] ?? null);
     }
 
-    public function testBoardOffersThreeQuestsForTheLevelAndKeepsThem(): void
+    public function testBoardOffersThreeProfilesForTheLevelAndKeepsThem(): void
     {
         $token = $this->playerWithCharacter();
 
-        $board = self::data($this->getJson('/api/me/quests', $token));
+        $board = $this->board($token);
 
         self::assertResponseIsSuccessful();
-        self::assertSame(['offers', 'active', 'categories', 'rerollCost', 'canReroll'], array_keys($board));
-        self::assertCount(3, $board['offers']);
-        self::assertSame(['short', 'medium', 'long'], array_column($board['offers'], 'length'));
-        self::assertSame([120, 600, 1800], array_column($board['offers'], 'durationSeconds'));
-        self::assertSame(['id', 'category', 'length', 'title', 'durationSeconds', 'reward'], array_keys($board['offers'][0]));
-        self::assertSame(QuestReward::forLevel(1, QuestLength::Long)->toArray(), $board['offers'][2]['reward']);
+        self::assertSame(['offers', 'active', 'energy', 'categories'], array_keys($board));
+        self::assertSame(['experience', 'onions', 'item'], array_column($board['offers'], 'profile'));
+        foreach ($board['offers'] as $index => $offer) {
+            self::assertSame(['id', 'profile', 'category', 'length', 'title', 'description', 'durationSeconds', 'energyCost', 'xpReward', 'onionsReward', 'itemReward'], array_keys($offer));
+            $length = QuestLength::from($offer['length']);
+            $reward = QuestReward::forLevel(1, $length, QuestProfile::cases()[$index]);
+            self::assertSame([$length->baseSeconds(), $length->energyCost(), $reward->experience, $reward->onions], [$offer['durationSeconds'], $offer['energyCost'], $offer['xpReward'], $offer['onionsReward']]);
+            self::assertNotSame('', $offer['description']);
+        }
+        self::assertNull($board['offers'][self::EXPERIENCE]['itemReward']);
+        self::assertNull($board['offers'][self::ONIONS]['itemReward']);
+        self::assertSame(['id', 'slot', 'tier', 'level', 'name', 'bonus', 'price', 'sellPrice'], array_keys($board['offers'][self::ITEM]['itemReward']));
+        self::assertSame(1, $board['offers'][self::ITEM]['itemReward']['level']);
         self::assertNull($board['active']);
-        self::assertSame(['promotion', 'security', 'training', 'media'], $board['categories']);
-        self::assertSame(1, $board['rerollCost']);
-        self::assertTrue($board['canReroll']);
+        self::assertSame(['current' => 100, 'max' => 100, 'secondsToNextPoint' => null], $board['energy']);
 
-        self::assertSame($board, self::data($this->getJson('/api/me/quests', $token)));
+        self::assertSame($board, $this->board($token));
     }
 
-    public function testStartUsesTheServerClockAndCostsNoStaminaOrFightPoints(): void
+    public function testStartSpendsEnergyWhichRegeneratesWithTheServerClock(): void
     {
         $token = $this->playerWithCharacter();
-        $offerId = $this->offerId($token, 1);
 
-        $board = self::data($this->postJson('/api/me/quests/start', ['offerId' => $offerId], $token));
+        $board = $this->start($token, self::ITEM);
 
         self::assertResponseIsSuccessful();
         self::assertCount(3, $board['offers']);
-        self::assertSame($offerId, $board['active']['id']);
-        self::assertSame(600, $board['active']['remainingSeconds']);
-        self::assertSame(600, strtotime($board['active']['endsAt']) - strtotime($board['active']['startedAt']));
+        self::assertSame($board['offers'][self::ITEM]['id'], $board['active']['id']);
+        self::assertSame(1800, $board['active']['remainingSeconds']);
+        self::assertSame(1800, strtotime($board['active']['endsAt']) - strtotime($board['active']['startedAt']));
         self::assertSame($this->clock->now()->getTimestamp(), strtotime($board['active']['startedAt']));
+        self::assertSame(3, $board['active']['speedUpCost']);
         self::assertFalse($board['active']['claimable']);
-        self::assertFalse($board['canReroll']);
+        self::assertSame(['current' => 80, 'max' => 100, 'secondsToNextPoint' => 300], $board['energy']);
 
         $character = self::data($this->getJson('/api/me/character', $token));
+        self::assertSame(80, $character['questEnergy']['current']);
         self::assertSame(100, $character['stamina']['current']);
         self::assertSame(10, $character['fightPoints']['current']);
 
-        $this->clock->sleep(450);
-        self::assertSame(150, self::data($this->getJson('/api/me/quests', $token))['active']['remainingSeconds']);
+        $this->clock->sleep(700);
+        $later = $this->board($token);
+        self::assertSame(1100, $later['active']['remainingSeconds']);
+        self::assertSame(2, $later['active']['speedUpCost']);
+        self::assertSame(['current' => 82, 'max' => 100, 'secondsToNextPoint' => 200], $later['energy']);
+    }
+
+    public function testStartNeedsEnoughEnergy(): void
+    {
+        $token = $this->playerWithCharacter();
+        $now = $this->clock->now();
+        $this->changeCharacter(static fn (Character $character) => $character->spendQuestEnergy(81, $now));
+
+        $data = $this->start($token, self::ITEM);
+
+        self::assertResponseStatusCodeSame(409);
+        self::assertSame(QuestHttpErrors::CODE_NOT_ENOUGH_QUEST_ENERGY, $data['code'] ?? null);
+        self::assertSame(\sprintf(QuestHttpErrors::NOT_ENOUGH_QUEST_ENERGY, 20, 19), $data['detail'] ?? null);
+        $board = $this->board($token);
+        self::assertNull($board['active']);
+        self::assertSame(19, $board['energy']['current']);
     }
 
     public function testOnlyOneQuestAtATime(): void
     {
         $token = $this->playerWithCharacter();
-        [$first, $second] = array_column(self::data($this->getJson('/api/me/quests', $token))['offers'], 'id');
-        $this->postJson('/api/me/quests/start', ['offerId' => $first], $token);
+        $this->start($token, self::ITEM);
 
-        $data = self::data($this->postJson('/api/me/quests/start', ['offerId' => $second], $token));
+        $data = $this->start($token, self::EXPERIENCE);
 
         self::assertResponseStatusCodeSame(409);
         self::assertSame(QuestHttpErrors::CODE_QUEST_ACTIVE, $data['code'] ?? null);
         self::assertSame(QuestHttpErrors::QUEST_ACTIVE, $data['detail'] ?? null);
+        self::assertSame(80, $this->board($token)['energy']['current']);
     }
 
     public function testUnknownOfferIsNotFound(): void
@@ -123,8 +156,8 @@ final class QuestBoardApiTest extends FunctionalTestCase
     public function testClaimingTooEarlyIsRefused(): void
     {
         $token = $this->playerWithCharacter();
-        $this->postJson('/api/me/quests/start', ['offerId' => $this->offerId($token, 0)], $token);
-        $this->clock->sleep(60);
+        $this->start($token, self::ITEM);
+        $this->clock->sleep(1740);
 
         $data = self::data($this->postJson('/api/me/quests/claim', [], $token));
 
@@ -143,97 +176,142 @@ final class QuestBoardApiTest extends FunctionalTestCase
         self::assertSame(QuestHttpErrors::NO_ACTIVE_QUEST, $data['detail'] ?? null);
     }
 
-    public function testClaimAwardsTheRewardAndRollsNewOffers(): void
+    public function testClaimAwardsTheRewardWithTheItemAndRollsNewQuests(): void
     {
         $token = $this->playerWithCharacter();
-        $offer = self::data($this->getJson('/api/me/quests', $token))['offers'][0];
-        $this->postJson('/api/me/quests/start', ['offerId' => $offer['id']], $token);
-        $this->clock->sleep(120);
+        $this->changeCharacter(static function (Character $character): void {
+            $character->receiveItem(Item::forLevel('owned', Slot::Shoes, 1, 1));
+        });
+        $offer = $this->start($token, self::ITEM)['active'];
+        $this->clock->sleep(1800);
 
         $claim = self::data($this->postJson('/api/me/quests/claim', [], $token));
 
         self::assertResponseIsSuccessful();
-        self::assertSame($offer['reward'], $claim['reward']);
+        self::assertSame(['experience' => $offer['xpReward'], 'onions' => $offer['onionsReward'], 'item' => $offer['itemReward'], 'backpackIndex' => 1], $claim['reward']);
         self::assertSame(['before' => 1, 'after' => 1], $claim['level']);
         self::assertNull($claim['quests']['active']);
         self::assertCount(3, $claim['quests']['offers']);
         self::assertNotContains($offer['id'], array_column($claim['quests']['offers'], 'id'));
 
         $character = self::data($this->getJson('/api/me/character', $token));
-        self::assertSame($offer['reward']['experience'], $character['experience']['current']);
-        self::assertSame(100 + $offer['reward']['onions'], $character['wallet']['onions']);
+        self::assertSame($offer['xpReward'], $character['experience']['current']);
+        self::assertSame(100 + $offer['onionsReward'], $character['wallet']['onions']);
+        self::assertSame($offer['itemReward'], $character['backpack'][1]);
+    }
+
+    public function testAFullBackpackKeepsTheQuestToClaim(): void
+    {
+        $token = $this->playerWithCharacter();
+        $this->changeCharacter(static function (Character $character): void {
+            for ($place = 0; $place < InventoryBalance::BACKPACK_CAPACITY; ++$place) {
+                $character->receiveItem(Item::forLevel((string) $place, Slot::Shoes, 1, 1));
+            }
+        });
+        $this->start($token, self::ITEM);
+        $this->clock->sleep(1800);
+
+        $data = self::data($this->postJson('/api/me/quests/claim', [], $token));
+
+        self::assertResponseStatusCodeSame(409);
+        self::assertSame(QuestHttpErrors::CODE_BACKPACK_FULL, $data['code'] ?? null);
+        self::assertSame(\sprintf(ItemHttpErrors::BACKPACK_FULL, InventoryBalance::BACKPACK_CAPACITY), $data['detail'] ?? null);
+        self::assertTrue($this->board($token)['active']['claimable']);
+
+        $this->postJson('/api/me/inventory/sales', ['source' => ['type' => 'backpack', 'index' => 2]], $token);
+        self::assertResponseIsSuccessful();
+        self::assertSame(2, self::data($this->postJson('/api/me/quests/claim', [], $token))['reward']['backpackIndex']);
     }
 
     public function testClaimCanLevelUpTheCharacter(): void
     {
         $token = $this->playerWithCharacter();
         $this->changeCharacter(static fn (Character $character) => $character->gainExperience(99));
-        $this->postJson('/api/me/quests/start', ['offerId' => $this->offerId($token, 0)], $token);
-        $this->clock->sleep(120);
+        $this->start($token, self::EXPERIENCE);
+        $this->clock->sleep(1800);
 
         $claim = self::data($this->postJson('/api/me/quests/claim', [], $token));
 
         self::assertSame(['before' => 1, 'after' => 2], $claim['level']);
-        self::assertSame(QuestReward::forLevel(2, QuestLength::Long)->toArray(), $claim['quests']['offers'][2]['reward']);
+        self::assertSame(2, $claim['quests']['offers'][self::ITEM]['itemReward']['level']);
         self::assertSame(2, self::data($this->getJson('/api/me/character', $token))['level']);
     }
 
-    public function testRewardsScaleWithLevel(): void
+    public function testSpeedUpCostsGoldTeethAndFinishesTheQuest(): void
     {
         $token = $this->playerWithCharacter();
-        $this->changeCharacter(static fn (Character $character) => $character->gainExperience(100 + 200 + 300 + 400));
+        $this->start($token, self::ITEM);
+        $this->clock->sleep(600);
 
-        $offers = self::data($this->getJson('/api/me/quests', $token))['offers'];
-
-        self::assertSame(QuestReward::forLevel(5, QuestLength::Short)->toArray(), $offers[0]['reward']);
-        self::assertSame(QuestReward::forLevel(5, QuestLength::Long)->toArray(), $offers[2]['reward']);
-        self::assertGreaterThan(QuestReward::forLevel(1, QuestLength::Long)->experience, $offers[2]['reward']['experience']);
-    }
-
-    public function testRerollCostsAGoldToothAndRollsNewOffers(): void
-    {
-        $token = $this->playerWithCharacter();
-        $before = array_column(self::data($this->getJson('/api/me/quests', $token))['offers'], 'id');
-
-        $board = self::data($this->postJson('/api/me/quests/reroll', [], $token));
+        $board = self::data($this->postJson('/api/me/quests/speedup', [], $token));
 
         self::assertResponseIsSuccessful();
-        self::assertCount(3, $board['offers']);
-        self::assertSame([], array_intersect($before, array_column($board['offers'], 'id')));
-        self::assertSame(9, self::data($this->getJson('/api/me/character', $token))['wallet']['goldTeeth']);
+        self::assertTrue($board['active']['claimable']);
+        self::assertSame(0, $board['active']['speedUpCost']);
+        self::assertSame(8, self::data($this->getJson('/api/me/character', $token))['wallet']['goldTeeth']);
+
+        $again = self::data($this->postJson('/api/me/quests/speedup', [], $token));
+        self::assertResponseStatusCodeSame(409);
+        self::assertSame(QuestHttpErrors::CODE_QUEST_FINISHED, $again['code'] ?? null);
+        self::assertSame(QuestHttpErrors::QUEST_FINISHED, $again['detail'] ?? null);
+
+        $this->postJson('/api/me/quests/claim', [], $token);
+        self::assertResponseIsSuccessful();
     }
 
-    public function testRerollIsUnavailableDuringAQuest(): void
+    public function testSpeedUpNeedsAnActiveQuest(): void
     {
-        $token = $this->playerWithCharacter();
-        $this->postJson('/api/me/quests/start', ['offerId' => $this->offerId($token, 0)], $token);
-
-        $data = self::data($this->postJson('/api/me/quests/reroll', [], $token));
+        $data = self::data($this->postJson('/api/me/quests/speedup', [], $this->playerWithCharacter()));
 
         self::assertResponseStatusCodeSame(409);
-        self::assertSame(QuestHttpErrors::CODE_QUEST_ACTIVE, $data['code'] ?? null);
-        self::assertSame(10, self::data($this->getJson('/api/me/character', $token))['wallet']['goldTeeth']);
+        self::assertSame(QuestHttpErrors::CODE_NO_ACTIVE_QUEST, $data['code'] ?? null);
     }
 
-    public function testRerollNeedsAGoldTooth(): void
+    public function testSpeedUpNeedsGoldTeeth(): void
     {
         $token = $this->playerWithCharacter();
-        $this->changeCharacter(static fn (Character $character) => $character->spendGoldTeeth(10));
+        $this->changeCharacter(static fn (Character $character) => $character->spendGoldTeeth(9));
+        $this->start($token, self::ITEM);
 
-        $data = self::data($this->postJson('/api/me/quests/reroll', [], $token));
+        $data = self::data($this->postJson('/api/me/quests/speedup', [], $token));
 
         self::assertResponseStatusCodeSame(409);
         self::assertSame(QuestHttpErrors::CODE_NOT_ENOUGH_GOLD_TEETH, $data['code'] ?? null);
-        self::assertSame(\sprintf(ItemHttpErrors::NOT_ENOUGH_GOLD_TEETH, 1, 0), $data['detail'] ?? null);
+        self::assertSame(\sprintf(ItemHttpErrors::NOT_ENOUGH_GOLD_TEETH, 3, 1), $data['detail'] ?? null);
+        self::assertFalse($this->board($token)['active']['claimable']);
+    }
+
+    public function testRerollIsGone(): void
+    {
+        $this->postJson('/api/me/quests/reroll', [], $this->playerWithCharacter());
+
+        self::assertResponseStatusCodeSame(404);
     }
 
     public function testQuestsAreDocumented(): void
     {
         $paths = self::data($this->client->request('GET', '/api/docs', ['headers' => ['Accept' => 'application/vnd.openapi+json']]))['paths'];
 
-        foreach (['/api/me/quests', '/api/me/quests/start', '/api/me/quests/claim', '/api/me/quests/reroll'] as $path) {
+        foreach (['/api/me/quests', '/api/me/quests/start', '/api/me/quests/claim', '/api/me/quests/speedup'] as $path) {
             self::assertArrayHasKey($path, $paths);
         }
+        self::assertArrayNotHasKey('/api/me/quests/reroll', $paths);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function board(string $token): array
+    {
+        return self::data($this->getJson('/api/me/quests', $token));
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function start(string $token, int $index): array
+    {
+        return self::data($this->postJson('/api/me/quests/start', ['offerId' => $this->offerId($token, $index)], $token));
     }
 
     private function playerWithCharacter(): string

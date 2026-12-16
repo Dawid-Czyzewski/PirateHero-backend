@@ -22,6 +22,7 @@ class Character
         private Stats $stats,
         private Stamina $stamina,
         private FightPoints $fightPoints,
+        private QuestEnergy $questEnergy,
         private Wallet $wallet,
         private Appearance $appearance,
         private Equipment $equipment,
@@ -40,6 +41,7 @@ class Character
             Stats::initial(),
             Stamina::full($now),
             FightPoints::full($now),
+            QuestEnergy::full($now),
             Wallet::initial(),
             $appearance,
             Equipment::empty(),
@@ -105,6 +107,24 @@ class Character
     public function spendFightPoints(int $cost, \DateTimeImmutable $now): void
     {
         $this->fightPoints = $this->fightPoints->spend($cost, $now);
+    }
+
+    public function questEnergy(): QuestEnergy
+    {
+        return $this->questEnergy;
+    }
+
+    public function spendQuestEnergy(int $cost, \DateTimeImmutable $now): void
+    {
+        $this->questEnergy = $this->questEnergy->spend($cost, $now);
+    }
+
+    public function receiveItem(Item $item): int
+    {
+        $index = $this->backpack->firstFreePlace();
+        $this->backpack = $this->backpack->placeAt($index, $item);
+
+        return $index;
     }
 
     public function earnOnions(int $amount): void

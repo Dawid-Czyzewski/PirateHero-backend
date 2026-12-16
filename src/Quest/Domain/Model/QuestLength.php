@@ -28,6 +28,15 @@ enum QuestLength: string
         };
     }
 
+    public function energyCost(): int
+    {
+        return match ($this) {
+            self::Short => QuestBalance::SHORT_ENERGY,
+            self::Medium => QuestBalance::MEDIUM_ENERGY,
+            self::Long => QuestBalance::LONG_ENERGY,
+        };
+    }
+
     public function scaledSeconds(float $durationScale): int
     {
         return max(QuestBalance::MIN_DURATION_SECONDS, (int) round($this->baseSeconds() * $durationScale));

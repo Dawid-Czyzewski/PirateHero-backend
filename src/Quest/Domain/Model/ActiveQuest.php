@@ -4,6 +4,11 @@ declare(strict_types=1);
 
 namespace App\Quest\Domain\Model;
 
+/**
+ * @phpstan-import-type QuestOfferData from QuestOffer
+ *
+ * @phpstan-type ActiveQuestData array{offer: QuestOfferData, startedAt: string, endsAt: string}
+ */
 final readonly class ActiveQuest
 {
     public function __construct(
@@ -18,6 +23,11 @@ final readonly class ActiveQuest
         return new self($offer, $now, $now->modify(\sprintf('+%d seconds', $offer->length->scaledSeconds($durationScale))));
     }
 
+    public function finishedAt(\DateTimeImmutable $now): self
+    {
+        return new self($this->offer, $this->startedAt, $now);
+    }
+
     public function remainingSeconds(\DateTimeImmutable $now): int
     {
         return max(0, $this->endsAt->getTimestamp() - $now->getTimestamp());
@@ -28,8 +38,13 @@ final readonly class ActiveQuest
         return 0 === $this->remainingSeconds($now);
     }
 
+    public function speedUpCost(\DateTimeImmutable $now): int
+    {
+        return (int) ceil($this->remainingSeconds($now) / QuestBalance::SPEED_UP_SECONDS_PER_GOLD_TOOTH);
+    }
+
     /**
-     * @param array{offer: array{id: string, templateKey: string, category: string, length: string, title: string, reward: array{experience: int, onions: int}}, startedAt: string, endsAt: string} $data
+     * @param ActiveQuestData $data
      */
     public static function fromArray(array $data): self
     {
@@ -37,7 +52,7 @@ final readonly class ActiveQuest
     }
 
     /**
-     * @return array{offer: array{id: string, templateKey: string, category: string, length: string, title: string, reward: array{experience: int, onions: int}}, startedAt: string, endsAt: string}
+     * @return ActiveQuestData
      */
     public function toArray(): array
     {

@@ -17,6 +17,7 @@ final readonly class CharacterView
      * @param array{current: int, required: int}                                                                                                                                                                                      $experience
      * @param array{current: int, max: int, nextPointInSeconds: int|null}                                                                                                                                                             $stamina
      * @param array{current: int, max: int, nextPointInSeconds: int|null}                                                                                                                                                             $fightPoints
+     * @param array{current: int, max: int, nextPointInSeconds: int|null}                                                                                                                                                             $questEnergy
      * @param array{strength: array{base: int, items: int, total: int}, endurance: array{base: int, items: int, total: int}, technique: array{base: int, items: int, total: int}, charisma: array{base: int, items: int, total: int}} $stats
      * @param array{onions: int, goldTeeth: int, reach: int, medals: int}                                                                                                                                                             $wallet
      * @param array{face: int, hair: int, beard: int, skin: int, tattoo: int}                                                                                                                                                         $appearance
@@ -31,6 +32,7 @@ final readonly class CharacterView
         public array $experience,
         public array $stamina,
         public array $fightPoints,
+        public array $questEnergy,
         public array $stats,
         public array $wallet,
         public array $appearance,
@@ -56,6 +58,7 @@ final readonly class CharacterView
             ],
             self::poolOf($character->stamina(), $now),
             self::poolOf($character->fightPoints(), $now),
+            self::poolOf($character->questEnergy(), $now),
             self::statsOf($character->stats(), $character->effectiveStats()),
             [
                 'onions' => $wallet->onions(),

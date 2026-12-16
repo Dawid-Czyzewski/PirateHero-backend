@@ -7,6 +7,7 @@ namespace App\Quest\Presentation\Api\State;
 use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\ProcessorInterface;
 use App\Character\Domain\Exception\CharacterNotFound;
+use App\Character\Domain\Exception\InsufficientQuestEnergy;
 use App\Quest\Application\Command\StartQuest\StartQuestHandler;
 use App\Quest\Domain\Exception\QuestAlreadyActive;
 use App\Quest\Domain\Exception\QuestOfferNotFound;
@@ -33,7 +34,7 @@ final readonly class StartQuestProcessor implements ProcessorInterface
 
         try {
             return QuestBoardResource::fromView(($this->startQuest)($data->toCommand($userId)));
-        } catch (CharacterNotFound|QuestAlreadyActive|QuestOfferNotFound $error) {
+        } catch (CharacterNotFound|QuestAlreadyActive|QuestOfferNotFound|InsufficientQuestEnergy $error) {
             throw QuestHttpErrors::of($error);
         }
     }

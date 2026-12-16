@@ -26,6 +26,6 @@ final readonly class GetQuestBoardHandler
         $player = $this->boards->of($query->userId);
         $this->boards->save($player);
 
-        return QuestBoardView::fromBoard($player->board, $this->clock->now(), $this->settings->durationScale);
+        return QuestBoardView::of($player, $this->clock->now(), $this->settings->durationScale);
     }
 }

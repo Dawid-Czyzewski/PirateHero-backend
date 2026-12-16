@@ -6,6 +6,7 @@ namespace App\Quest\Presentation\Api\State;
 
 use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\ProcessorInterface;
+use App\Character\Domain\Exception\BackpackFull;
 use App\Character\Domain\Exception\CharacterNotFound;
 use App\Quest\Application\Command\ClaimQuest\ClaimQuestCommand;
 use App\Quest\Application\Command\ClaimQuest\ClaimQuestHandler;
@@ -33,7 +34,7 @@ final readonly class ClaimQuestProcessor implements ProcessorInterface
 
         try {
             return QuestClaimResource::fromView(($this->claimQuest)(new ClaimQuestCommand($userId)));
-        } catch (CharacterNotFound|NoActiveQuest|QuestStillInProgress $error) {
+        } catch (CharacterNotFound|NoActiveQuest|QuestStillInProgress|BackpackFull $error) {
             throw QuestHttpErrors::of($error);
         }
     }

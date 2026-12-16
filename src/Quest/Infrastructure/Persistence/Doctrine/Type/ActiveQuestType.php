@@ -9,6 +9,9 @@ use Doctrine\DBAL\Platforms\AbstractPlatform;
 use Doctrine\DBAL\Types\Exception\InvalidType;
 use Doctrine\DBAL\Types\JsonType;
 
+/**
+ * @phpstan-import-type ActiveQuestData from ActiveQuest
+ */
 final class ActiveQuestType extends JsonType
 {
     public const NAME = 'active_quest';
@@ -27,7 +30,7 @@ final class ActiveQuestType extends JsonType
 
     public function convertToPHPValue(mixed $value, AbstractPlatform $platform): ?ActiveQuest
     {
-        /** @var array{offer: array{id: string, templateKey: string, category: string, length: string, title: string, reward: array{experience: int, onions: int}}, startedAt: string, endsAt: string}|null $active */
+        /** @var ActiveQuestData|null $active */
         $active = parent::convertToPHPValue($value, $platform);
 
         return null === $active ? null : ActiveQuest::fromArray($active);

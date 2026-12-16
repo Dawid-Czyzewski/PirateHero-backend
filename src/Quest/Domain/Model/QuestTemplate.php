@@ -11,6 +11,7 @@ final readonly class QuestTemplate
         public QuestCategory $category,
         public QuestLength $length,
         public string $title,
+        public string $description,
     ) {
     }
 }

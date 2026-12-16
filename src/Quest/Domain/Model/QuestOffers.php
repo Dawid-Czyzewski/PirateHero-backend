@@ -5,8 +5,14 @@ declare(strict_types=1);
 namespace App\Quest\Domain\Model;
 
 use App\Quest\Domain\Exception\QuestOfferNotFound;
+use App\Quest\Domain\Service\QuestItemGenerator;
 use App\Shared\Domain\Random\RandomIntProvider;
 
+/**
+ * @phpstan-import-type QuestOfferData from QuestOffer
+ *
+ * @phpstan-type QuestOffersData array{serial: int, level: int, offers: list<QuestOfferData>}
+ */
 final readonly class QuestOffers
 {
     /**
@@ -24,14 +30,17 @@ final readonly class QuestOffers
         return new self(0, 0, []);
     }
 
-    public function restocked(int $level, RandomIntProvider $random): self
+    public function restocked(int $level, QuestItemGenerator $items, RandomIntProvider $random): self
     {
         $serial = $this->serial + 1;
         $offers = [];
-        foreach (QuestLength::cases() as $index => $length) {
-            $templates = QuestCatalog::ofLength($length);
+        foreach (QuestProfile::cases() as $index => $profile) {
+            $lengths = $profile->lengths();
+            $length = 1 === \count($lengths) ? $lengths[0] : $lengths[$random->between(0, \count($lengths) - 1)];
+            $templates = QuestCatalog::ofLengthWithout($length, array_map(static fn (QuestOffer $offer): string => $offer->templateKey, $offers));
             $template = $templates[$random->between(0, \count($templates) - 1)];
-            $offers[] = QuestOffer::fromTemplate(\sprintf('%d-%d', $serial, $index + 1), $template, $level);
+            $item = QuestProfile::Item === $profile ? $items->roll($level, QuestBalance::itemTierChancePercent($level)) : null;
+            $offers[] = QuestOffer::fromTemplate(\sprintf('%d-%d', $serial, $index + 1), $profile, $template, $level, $item);
         }
 
         return new self($serial, $level, $offers);
@@ -42,9 +51,14 @@ final readonly class QuestOffers
         return new self($this->serial, $this->level, []);
     }
 
+    public function isEmpty(): bool
+    {
+        return [] === $this->offers;
+    }
+
     public function isStaleFor(int $level): bool
     {
-        return [] === $this->offers || $level !== $this->level;
+        return $this->isEmpty() || $level !== $this->level;
     }
 
     public function offer(string $offerId): QuestOffer
@@ -72,7 +86,7 @@ final readonly class QuestOffers
     }
 
     /**
-     * @param array{serial: int, level: int, offers: list<array{id: string, templateKey: string, category: string, length: string, title: string, reward: array{experience: int, onions: int}}>} $data
+     * @param QuestOffersData $data
      */
     public static function fromArray(array $data): self
     {
@@ -80,7 +94,7 @@ final readonly class QuestOffers
     }
 
     /**
-     * @return array{serial: int, level: int, offers: list<array{id: string, templateKey: string, category: string, length: string, title: string, reward: array{experience: int, onions: int}}>}
+     * @return QuestOffersData
      */
     public function toArray(): array
     {

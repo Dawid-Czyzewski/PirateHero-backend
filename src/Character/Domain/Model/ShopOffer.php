@@ -30,8 +30,7 @@ final readonly class ShopOffer
         $serial = $this->serial + 1;
         $tiles = [];
         for ($tile = 1; $tile <= InventoryBalance::SHOP_TILES; ++$tile) {
-            $slot = Slot::cases()[$random->between(0, \count(Slot::cases()) - 1)];
-            $tiles[] = Item::forLevel(\sprintf('%d-%d', $serial, $tile), $slot, self::rollTier($random), $level);
+            $tiles[] = ItemGenerator::roll(\sprintf('%d-%d', $serial, $tile), $level, InventoryBalance::TIER_CHANCE_PERCENT, $random);
         }
 
         return new self($serial, $level, $freeRerollAt ?? $this->lastFreeRerollAt, $tiles);
@@ -104,18 +103,5 @@ final readonly class ShopOffer
             'lastFreeRerollAt' => $this->lastFreeRerollAt?->format(\DateTimeInterface::ATOM),
             'tiles' => array_map(static fn (?Item $item): ?array => $item?->toArray(), $this->tiles),
         ];
-    }
-
-    private static function rollTier(RandomIntProvider $random): int
-    {
-        $roll = $random->between(1, 100);
-        foreach (InventoryBalance::TIER_CHANCE_PERCENT as $tier => $chance) {
-            if ($roll <= $chance) {
-                return $tier;
-            }
-            $roll -= $chance;
-        }
-
-        return array_key_last(InventoryBalance::TIER_CHANCE_PERCENT);
     }
 }

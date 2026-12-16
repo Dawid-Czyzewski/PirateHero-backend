@@ -11,15 +11,20 @@ use ApiPlatform\OpenApi\Model\Operation as OpenApiOperation;
 use ApiPlatform\OpenApi\Model\Response as OpenApiResponse;
 use App\Quest\Application\Query\GetQuestBoard\QuestBoardView;
 use App\Quest\Presentation\Api\State\QuestBoardProvider;
-use App\Quest\Presentation\Api\State\RerollQuestsProcessor;
+use App\Quest\Presentation\Api\State\SpeedUpQuestProcessor;
 use App\Quest\Presentation\Api\State\StartQuestProcessor;
 
+/**
+ * @phpstan-import-type QuestOfferView from QuestBoardView
+ * @phpstan-import-type ActiveQuestView from QuestBoardView
+ * @phpstan-import-type QuestEnergyView from QuestBoardView
+ */
 #[ApiResource(
     shortName: 'QuestBoard',
     operations: [
         new Get(
             uriTemplate: '/me/quests',
-            description: 'Returns three timed quest offers (short, medium, long) rolled for the level of the authenticated player and the active quest with the seconds left.',
+            description: 'Returns three quests rolled for the level of the authenticated player (one for experience, one for onions, one with an item), the quest energy and the active quest with the seconds left and the cost of speeding it up.',
             openapi: new OpenApiOperation(responses: [
                 '401' => new OpenApiResponse('Missing or invalid JWT.'),
                 '404' => new OpenApiResponse('Character not found (code character_not_found).'),
@@ -30,11 +35,11 @@ use App\Quest\Presentation\Api\State\StartQuestProcessor;
         new Post(
             uriTemplate: '/me/quests/start',
             status: 200,
-            description: 'Starts one of the offered quests; it ends after its duration measured by the server clock and costs neither stamina nor fight points. The other offers stay on the board until the quest is claimed.',
+            description: 'Starts one of the offered quests; it costs quest energy and ends after its duration measured by the server clock. The other offers stay on the board until the quest is claimed.',
             openapi: new OpenApiOperation(responses: [
                 '401' => new OpenApiResponse('Missing or invalid JWT.'),
                 '404' => new OpenApiResponse('Character or offer not found (codes character_not_found, quest_offer_not_found).'),
-                '409' => new OpenApiResponse('Another quest is in progress (code quest_active).'),
+                '409' => new OpenApiResponse('Another quest is in progress or not enough quest energy (codes quest_active, not_enough_quest_energy).'),
                 '422' => new OpenApiResponse('Missing offer id.'),
             ]),
             security: "is_granted('ROLE_USER')",
@@ -42,17 +47,17 @@ use App\Quest\Presentation\Api\State\StartQuestProcessor;
             processor: StartQuestProcessor::class,
         ),
         new Post(
-            uriTemplate: '/me/quests/reroll',
+            uriTemplate: '/me/quests/speedup',
             status: 200,
-            description: 'Rolls three new quest offers for one gold tooth; not available while a quest is in progress.',
+            description: 'Finishes the active quest at once for gold teeth: one for every started 10 minutes that are left. The reward still has to be claimed.',
             openapi: new OpenApiOperation(responses: [
                 '401' => new OpenApiResponse('Missing or invalid JWT.'),
                 '404' => new OpenApiResponse('Character not found (code character_not_found).'),
-                '409' => new OpenApiResponse('A quest is in progress or not enough gold teeth (codes quest_active, not_enough_gold_teeth).'),
+                '409' => new OpenApiResponse('No active quest, it is already finished or not enough gold teeth (codes quest_not_active, quest_already_finished, not_enough_gold_teeth).'),
             ]),
             security: "is_granted('ROLE_USER')",
             input: false,
-            processor: RerollQuestsProcessor::class,
+            processor: SpeedUpQuestProcessor::class,
         ),
     ],
     normalizationContext: ['skip_null_values' => false],
@@ -60,21 +65,21 @@ use App\Quest\Presentation\Api\State\StartQuestProcessor;
 final readonly class QuestBoardResource
 {
     /**
-     * @param list<array{id: string, category: string, length: string, title: string, durationSeconds: int, reward: array{experience: int, onions: int}}>                                                                           $offers
-     * @param array{id: string, category: string, length: string, title: string, durationSeconds: int, reward: array{experience: int, onions: int}, startedAt: string, endsAt: string, remainingSeconds: int, claimable: bool}|null $active
-     * @param list<string>                                                                                                                                                                                                          $categories
+     * @param list<QuestOfferView> $offers
+     * @param ActiveQuestView|null $active
+     * @param QuestEnergyView      $energy
+     * @param list<string>         $categories
      */
     public function __construct(
         public array $offers,
         public ?array $active,
+        public array $energy,
         public array $categories,
-        public int $rerollCost,
-        public bool $canReroll,
     ) {
     }
 
     public static function fromView(QuestBoardView $view): self
     {
-        return new self($view->offers, $view->active, $view->categories, $view->rerollCost, $view->canReroll);
+        return new self($view->offers, $view->active, $view->energy, $view->categories);
     }
 }

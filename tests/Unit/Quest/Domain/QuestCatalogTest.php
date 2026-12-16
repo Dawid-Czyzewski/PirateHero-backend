@@ -44,13 +44,28 @@ final class QuestCatalogTest extends TestCase
         self::assertCount(\count($templates), array_unique(array_map(static fn (QuestTemplate $template): string => $template->title, $templates)));
     }
 
-    public function testTitlesNameNoRealBrandsOrPeople(): void
+    public function testTitlesAndDescriptionsNameNoRealBrandsOrPeople(): void
     {
         foreach (QuestCatalog::all() as $template) {
             self::assertNotSame('', trim($template->title));
+            self::assertNotSame('', trim($template->description));
             foreach (self::REAL_BRANDS_AND_PEOPLE as $name) {
-                self::assertStringNotContainsString($name, mb_strtolower($template->title), $template->key);
+                self::assertStringNotContainsString($name, mb_strtolower($template->title.' '.$template->description), $template->key);
             }
+        }
+    }
+
+    public function testLeavesOutUsedTemplates(): void
+    {
+        $long = QuestCatalog::ofLength(QuestLength::Long);
+
+        self::assertEquals(\array_slice($long, 1), QuestCatalog::ofLengthWithout(QuestLength::Long, [$long[0]->key]));
+    }
+
+    public function testEveryLengthLeavesAChoiceForTheWholeBoard(): void
+    {
+        foreach (QuestLength::cases() as $length) {
+            self::assertGreaterThanOrEqual(3, \count(QuestCatalog::ofLength($length)));
         }
     }
 
